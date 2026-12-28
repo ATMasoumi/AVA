@@ -84,6 +84,7 @@ xcrun lipo -create "${slices[@]}" -output "$app/Contents/MacOS/AVA"
 # Model weights and build outputs are left out; download-models.sh pins them.
 tar -czf "$app/Contents/Resources/Source.tar.gz" -C "$root" \
   --exclude='./upstream/target' \
+  --exclude='./desktop/target' \
   --exclude='./.git' \
   --exclude='./.git/*' \
   --exclude='./build' \
