@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build AVA for Linux and assemble a self-contained tar.gz package.
 #
-# Requirements: Rust (edition 2024), C compiler, pkg-config, libasound2-dev.
+# Requirements: Rust (edition 2024), C compiler, pkg-config, libasound2-dev, libxkbcommon-dev.
 # Usage:
 #   ./scripts/build-linux.sh
 #   TARGET=aarch64-unknown-linux-gnu ARCH_LABEL=aarch64 ./scripts/build-linux.sh

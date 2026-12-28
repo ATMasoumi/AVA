@@ -53,7 +53,7 @@ Requirements
   aarch64 with glibc 2.39+ (Ubuntu 24.04+)
 * Runtime libraries libasound2 and libxkbcommon (normally present on desktops)
 * A running X11 or Wayland desktop session and an input device
-* For building from source: Rust (edition 2024), libasound2-dev, pkg-config
+* For building from source: Rust (edition 2024), libasound2-dev, libxkbcommon-dev, pkg-config
 
 فارسی
 -----

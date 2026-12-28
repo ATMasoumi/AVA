@@ -46,7 +46,7 @@ jobs:
       - name: Install build and smoke-test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev pkg-config xvfb dbus-x11 \
+          sudo apt-get install -y libasound2-dev libxkbcommon-dev pkg-config xvfb dbus-x11 \
             libxkbcommon-x11-0 libx11-6 libxcursor1 libxi6 libxrandr2 libxinerama1 libwayland-client0
 
       - uses: dtolnay/rust-toolchain@stable

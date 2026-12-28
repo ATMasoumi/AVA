@@ -221,11 +221,12 @@ ID and notarize with `notarytool`. The built app embeds the GPL corresponding so
 
 ### Linux
 
-Requirements: Rust (edition 2024, tested with 1.101), a C compiler, `pkg-config` and ALSA
-headers (`libasound2-dev` on Debian/Ubuntu, `alsa-lib-devel` on Fedora):
+Requirements: Rust (edition 2024, tested with 1.101), a C compiler, `pkg-config`, ALSA headers
+(`libasound2-dev` on Debian/Ubuntu, `alsa-lib-devel` on Fedora) and XKB headers
+(`libxkbcommon-dev` on Debian/Ubuntu, `libxkbcommon-devel` on Fedora):
 
 ```bash
-sudo apt-get install -y build-essential pkg-config libasound2-dev
+sudo apt-get install -y build-essential pkg-config libasound2-dev libxkbcommon-dev
 rustup toolchain install 1.101.0 --profile minimal
 ./scripts/download-models.sh
 ./scripts/build-linux.sh                     # output: dist/AVA-1.4.0-linux-<arch>.tar.gz
@@ -524,7 +525,7 @@ ARCHS=arm64 ./scripts/build.sh               # ساخت سریع‌تر فقط �
 **لینوکس**
 
 ```bash
-sudo apt-get install -y build-essential pkg-config libasound2-dev
+sudo apt-get install -y build-essential pkg-config libasound2-dev libxkbcommon-dev
 rustup toolchain install 1.101.0 --profile minimal
 ./scripts/download-models.sh
 ./scripts/build-linux.sh                     # خروجی: dist/AVA-1.4.0-linux-<arch>.tar.gz
