@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=AVA
+GenericName=Dictation
+Comment=Offline Persian & English dictation
+Comment[fa]=دیکتهٔ آفلاین فارسی و English
+Exec=ava
+TryExec=ava
+Icon=local.tinyasr.ava
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=dictation;speech;transcription;voice;Persian;Farsi;دیکته;تایپ صوتی;
+StartupNotify=true
+StartupWMClass=local.tinyasr.ava

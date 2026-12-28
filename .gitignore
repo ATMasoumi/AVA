@@ -9,3 +9,6 @@
 /Resources/*.tzf
 /Resources/silero_vad.onnx
 /Resources/tinylid.bin
+
+# Desktop (Linux/Windows) build outputs
+/desktop/target/

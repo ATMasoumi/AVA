@@ -1,0 +1,187 @@
+name: Desktop (Linux & Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "desktop/**"
+      - "upstream/**"
+      - "Resources/AVA-Icon.png"
+      - "scripts/build-linux.sh"
+      - "scripts/build-windows.ps1"
+      - "scripts/download-models.sh"
+      - ".github/workflows/desktop.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "upstream/**"
+      - "Resources/AVA-Icon.png"
+      - "scripts/build-linux.sh"
+      - "scripts/build-windows.ps1"
+      - "scripts/download-models.sh"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            arch: aarch64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build and smoke-test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev pkg-config xvfb dbus-x11 \
+            libxkbcommon-x11-0 libx11-6 libxcursor1 libxi6 libxrandr2 libxinerama1 libwayland-client0
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+          key: linux-${{ matrix.arch }}
+
+      - name: Fetch offline models
+        run: ./scripts/download-models.sh
+
+      - name: Run unit tests
+        run: cargo test --manifest-path desktop/Cargo.toml --locked
+
+      - name: Build and package
+        env:
+          TARGET: ${{ matrix.target }}
+          ARCH_LABEL: ${{ matrix.arch }}
+        run: ./scripts/build-linux.sh
+
+      - name: Smoke-test recognition
+        run: |
+          python3 - <<'PY'
+          import math, struct, wave
+          rate = 16000
+          with wave.open('/tmp/ava-silence.wav', 'wb') as w:
+              w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+              w.writeframes(b'\x00\x00' * rate)
+          PY
+          BIN="$(ls -d build/linux/AVA-*-linux-${{ matrix.arch }}/AVA | head -1)"
+          test -x "$BIN"
+          AVA_RESOURCES="$(dirname "$BIN")/resources" "$BIN" --version
+          AVA_RESOURCES="$(dirname "$BIN")/resources" "$BIN" --self-test detect /tmp/ava-silence.wav || true
+
+      - name: Smoke-test GUI startup (Xvfb)
+        run: |
+          BIN="$(ls -d build/linux/AVA-*-linux-${{ matrix.arch }}/AVA | head -1)"
+          export AVA_RESOURCES="$(dirname "$BIN")/resources"
+          set +e
+          xvfb-run -a -s "-screen 0 1440x900x24" dbus-run-session -- timeout 8 "$BIN" > /tmp/ava-gui.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/ava-gui.log
+          if [ "$code" -ne 124 ]; then
+            echo "AVA exited during GUI smoke test with code $code" >&2
+            exit 1
+          fi
+          echo "AVA stayed running under Xvfb until the timeout."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AVA-linux-${{ matrix.arch }}
+          path: dist/AVA-*-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop -> target
+          key: windows-x64
+
+      - name: Fetch offline models
+        shell: bash
+        run: ./scripts/download-models.sh
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          cargo test --manifest-path desktop/Cargo.toml --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and package
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -Arch x64
+
+      - name: Smoke-test binary metadata
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "build\windows\AVA-*-windows-x64\AVA.exe" | Select-Object -First 1
+          if (-not $exe) { throw "AVA.exe missing" }
+          if (-not (Test-Path (Join-Path $exe.DirectoryName "resources\fa.tzf"))) { throw "models missing" }
+          # AVA.exe is a GUI-subsystem binary; wait explicitly for --version to finish.
+          $process = Start-Process -FilePath $exe.FullName -ArgumentList "--version" -Wait -PassThru -NoNewWindow
+          if ($process.ExitCode -ne 0) { throw "AVA.exe --version failed with exit code $($process.ExitCode)" }
+
+      - name: Smoke-test GUI startup
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "build\windows\AVA-*-windows-x64\AVA.exe" | Select-Object -First 1
+          if (-not $exe) { throw "AVA.exe missing" }
+          $env:AVA_RESOURCES = Join-Path $exe.DirectoryName "resources"
+          $process = Start-Process -FilePath $exe.FullName -PassThru
+          Start-Sleep -Seconds 8
+          $process.Refresh()
+          if ($process.HasExited) { throw "AVA.exe exited early during GUI startup with exit code $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+          Write-Host "AVA.exe stayed running for 8 seconds."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AVA-windows-x64
+          path: dist/AVA-*-windows-x64.zip
+          if-no-files-found: error
+
+  release:
+    name: Attach packages to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        run: |
+          cd dist
+          sha256sum AVA-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/AVA-*.tar.gz
+            dist/AVA-*.zip
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true

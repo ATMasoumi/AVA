@@ -1,18 +1,19 @@
-# AVA — Offline Persian & English Dictation for macOS
+# AVA — Offline Persian & English Dictation for macOS, Linux & Windows
 
 [![Latest release](https://img.shields.io/github/v/release/ATMasoumi/AVA?style=flat-square)](https://github.com/ATMasoumi/AVA/releases/latest)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-black?style=flat-square)
+![Platforms: macOS 14+ · Linux · Windows 10/11](https://img.shields.io/badge/platform-macOS%2014%2B%20%7C%20Linux%20%7C%20Windows%2010%2F11-black?style=flat-square)
 ![Architectures: arm64 | x86_64](https://img.shields.io/badge/architectures-arm64%20%7C%20x86__64-lightgrey?style=flat-square)
 
 <img src="Resources/AVA-Icon.png" width="120" alt="AVA app icon">
 
-**AVA** is a small dictation app for macOS. Focus any text field, **hold Fn**, speak in
-Persian or English, and release Fn. AVA detects the spoken language automatically, transcribes
-your speech with TinyASR, and types the text where your cursor is.
+**AVA** is a small dictation app for macOS, Linux and Windows. Focus any text field,
+**hold the dictation key** (Fn on macOS, F8 on Linux and Windows), speak in Persian or
+English, and release. AVA detects the spoken language automatically, transcribes your speech
+with TinyASR, and types the text where your cursor is.
 
-Everything runs **on-device and offline**: the models are bundled in the app, audio never leaves
-your Mac, and AVA makes no network requests.
+Everything runs **on-device and offline**: the models are bundled with the app, audio never
+leaves your computer, and AVA makes no network requests.
 
 [فارسی](#فارسی) · [Download](https://github.com/ATMasoumi/AVA/releases/latest) · [Build from source](#build-from-source)
 
@@ -21,17 +22,30 @@ your Mac, and AVA makes no network requests.
 ## Features
 
 - **Automatic Persian/English detection** using TinyLID. Manual `فارسی` / `English` override is
-  available from the menu bar.
-- **Hold Fn to dictate** in almost any app with a focused text field.
-- **Click to dictate** from the control above the Dock. A live waveform responds to your voice.
-- **Dictation history** keeps completed transcripts on your Mac for reviewing and copying.
+  available from the tray/menu bar and the settings panel.
+- **Hold to dictate** in almost any app with a focused text field: **Fn** on macOS,
+  **F8** on Linux and Windows (or choose Ctrl+Alt+Space, Ctrl+Shift+Space or Ctrl+Alt+D as a
+  hold chord).
+- **Click to dictate** from the floating control at the bottom of the screen, with a live
+  waveform, a finish button and a cancel button.
+- **Dictation history** stored locally, with one-click copy, language badges and transcript
+  previews.
+- **Live typing** (default on Linux/Windows with F8): committed sentences are typed into the
+  focused editor while you speak; the final pass still pastes/replaces any revised ending.
 - **Fully offline and private**: speech recognition, language detection and text insertion all
   happen locally. No telemetry, no accounts, no network.
-- **Universal macOS app**: Apple Silicon and Intel (`arm64` + `x86_64`), macOS 14 (Sonoma) or
-  later.
+- **Native apps on every desktop**:
+  - macOS 14+ (Sonoma or later), universal `arm64` + `x86_64` — Swift/AppKit app in
+    [`app-source/`](app-source).
+  - Linux `x86_64` and `aarch64` — Rust/Iced app in [`desktop/`](desktop), X11 and Wayland.
+  - Windows 10/11 `x64` — the same Rust/Iced app, native install-free `.exe`.
 - **Open source**: GPL-3.0-or-later, built on [TinyASR](https://github.com/dkaraush/tinyasr).
+  The macOS Swift app and the Linux/Windows Rust app share the vendored recognizer in
+  [`upstream/`](upstream) and the same model files.
 
 ## Install
+
+### macOS
 
 1. Download the latest **`AVA-<version>.dmg`** from
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest).
@@ -54,27 +68,107 @@ your Mac, and AVA makes no network requests.
 > See [Apple's guidance](https://support.apple.com/en-us/102445) for apps distributed outside
 > the App Store.
 
+### Linux
+
+1. Download **`AVA-1.4.0-linux-x86_64.tar.gz`** (or `aarch64`) from
+   [Releases](https://github.com/ATMasoumi/AVA/releases/latest) or the artifacts of the latest
+   **Desktop (Linux & Windows)** workflow run.
+2. Extract and run the installer:
+
+   ```bash
+   tar -xzf AVA-1.4.0-linux-x86_64.tar.gz
+   cd AVA-1.4.0-linux-x86_64
+   ./install.sh
+   ```
+
+   This installs the program to `~/.local/lib/ava`, the four model files to
+   `~/.local/lib/ava/resources`, a launcher to your applications menu and an `ava` command in
+   `~/.local/bin`. Set `PREFIX=/some/prefix` to install elsewhere. Remove it later with
+   `~/.local/lib/ava/install.sh --uninstall`.
+3. Start **AVA** from your applications menu or run `ava`.
+4. Keep the `resources/` folder next to the `AVA` binary if you move it manually.
+
+Requirements: x86_64 Linux with glibc 2.35+ (Ubuntu 22.04+, Debian 12+, Fedora 36+) or aarch64
+Linux with glibc 2.39+ (Ubuntu 24.04+); the runtime libraries `libasound2` and `libxkbcommon`
+(installed by default on desktop systems); a running X11 or Wayland desktop; and a default
+PipeWire, PulseAudio or ALSA input device. No GTK, AppIndicator or Python runtime is required.
+
+### Windows
+
+1. Download **`AVA-1.4.0-windows-x64.zip`** from
+   [Releases](https://github.com/ATMasoumi/AVA/releases/latest) or the latest
+   **Desktop (Linux & Windows)** workflow artifacts.
+2. Extract the **whole** zip to a folder, for example `C:\Tools\AVA`.
+3. Run **`AVA.exe`**. Keep the `resources\` folder next to it. The executable is self-contained
+   and does not need a Python runtime or the Visual C++ Redistributable.
+4. AVA starts in the notification area (system tray) and shows its history window and the
+   floating control at the bottom of the screen. Right-click the tray icon for history,
+   start/stop, language, live typing and quit; left-click it to open history.
+
+> **SmartScreen note:** community builds are not signed with a commercial Authenticode
+> certificate. If Windows shows «Windows protected your PC», choose **More info → Run anyway**.
+
 ## Usage
 
 1. Click into any editable text field in any app.
-2. **Hold Fn** and start speaking. The waveform reacts to your voice as AVA detects the language.
-3. Release Fn. AVA finishes the transcript and inserts the final text at the cursor.
+2. **Hold F8** (Linux/Windows) or **Fn** (macOS) and start speaking. The waveform reacts to your
+   voice as AVA detects the language.
+3. Release the key. AVA finishes the transcript and inserts the final text at the cursor.
 
-To start dictation with a click, hover over the control above the Dock and click the microphone.
-Select the checkmark to finish or × to discard the recording. A finished transcript appears
-in **Dictation History** and is inserted into the original text field if it is still focused.
-With either control, you can dictate without a text field and watch the transcript in the history window.
+To dictate with a click, press **«شروع دیکته»** (macOS: the microphone button) on the floating
+control at the bottom of the screen. **«پایان»** finishes the recording and **«لغو»** discards it.
+A finished transcript appears in **Dictation History** and is inserted into the original text
+field if it is still focused. With either control you can dictate without a text field and read
+the live transcript in the history window.
 
 Details:
 
 - **Automatic detection** is the default. To force a language, choose «فارسی» or «English» from
-  the AVA menu-bar menu. «تشخیص خودکار زبان» switches back to automatic.
-- If you release Fn before a confident decision, AVA chooses the most likely language from the
-  whole recording and transcribes it.
-- Switching apps or clicking elsewhere ends Fn dictation to avoid typing into the
-  wrong place.
-- The menu-bar menu also reports the current status and offers direct links to the
-  Microphone, Accessibility and Input Monitoring panes in System Settings.
+  the tray/menu-bar menu, or open **تنظیمات** in the history window. «تشخیص خودکار زبان» switches
+  back to automatic.
+- If you release the key before a confident decision, AVA chooses the most likely language from
+  the whole recording and transcribes it.
+- On Linux and Windows, clicking the floating control temporarily takes focus. AVA remembers the
+  editor window that was active before the click and returns focus to it before typing or
+  pasting. Under X11 this also works for click dictation; under Wayland see
+  [Linux session notes](#linux-and-wayland-notes).
+- **Microphone check:** if no audio arrives within 3 seconds, AVA stops and tells you that no
+  microphone audio was received instead of hanging in a listening state.
+- **Clipboard:** final text is inserted with Ctrl+V. By default AVA restores the previous plain
+  text clipboard after a successful paste; turn this off in settings if you prefer to keep the
+  transcript on the clipboard. If insertion is not possible, the transcript stays in history and
+  on the clipboard for a manual Ctrl+V.
+- **Live typing** is on by default with the F8 hold key: when a sentence/turn is committed,
+  AVA types it into the focused editor immediately, then pastes the remaining and revised text
+  when you release F8. With Ctrl/Alt hotkey chords the modifiers are still held while you speak,
+  so live typing is disabled and the final text is pasted on release. Live typing also pauses
+  automatically for click-control dictation; the text is inserted when you click «پایان».
+
+### Linux and Wayland notes
+
+- **X11:** everything works, including global hold hotkeys, returning focus from the floating
+  control, live typing and clipboard paste.
+- **Wayland:** compositors do not allow ordinary applications to grab global hotkeys or to
+  read/restore the active window. AVA detects a Wayland session and shows a notice in place of
+  pretending F8 is active; the floating control and history window still work. For click
+  dictation, the finished transcript is saved in history and placed on the clipboard: click
+  «شروع دیکته», speak, click «پایان», then paste with Ctrl+V in your editor. To have AVA insert
+  text directly, start and stop dictation from the tray menu while your editor keeps focus.
+  Where the compositor supports the virtual-keyboard protocol (for example wlroots/KDE), AVA
+  types and pastes through it; otherwise the transcript stays on the clipboard for a manual
+  Ctrl+V. Logging into the X11/Xorg session (if offered) enables every feature, including
+  global hold hotkeys and automatic focus return from the floating control.
+- Audio uses your default PipeWire/PulseAudio/ALSA device through CPAL. Nothing is recorded to
+  disk.
+- Settings and history live in `~/.local/share/ava/` (`config.json` and `history.json`).
+
+### Windows notes
+
+- Settings and history live in `%APPDATA%\AVA\`.
+- Global hotkeys use `RegisterHotKey`; if another app already owns the chosen key, AVA reports
+  it in the status bar and keeps working with the floating control and tray menu.
+- If you use a keyboard layout where F8 is needed by another app, choose a hold chord in
+  settings. Live typing is tied to F8; chords paste the final transcript on release.
 
 ### How automatic language detection works
 
@@ -88,62 +182,104 @@ While the language is undecided, AVA buffers the microphone audio. Starting at 0
 3. Once the winner has probability ≥ 0.06 and is at least 2.5× the other language, AVA opens the
    TinyASR session for that language and feeds it the buffered audio. Detection takes only a few
    milliseconds, so the delay is dominated by waiting for enough speech.
-4. If Fn is released before that, AVA picks the higher-scoring language at release. If the
+4. If the key is released before that, AVA picks the higher-scoring language at release. If the
    detector cannot be loaded, it falls back to Persian; manual mode always bypasses detection.
 
 ## Build from source
 
-Requirements:
+The repository contains two independent front ends over one vendored engine:
 
-- macOS 14 or later with Xcode Command Line Tools (`xcode-select --install`)
-- A Rust toolchain (edition 2024; tested with Cargo 1.101) and both Apple targets:
+| Platform | Front end | Location |
+| --- | --- | --- |
+| macOS 14+ | Swift / AppKit / SwiftUI | `app-source/` |
+| Linux, Windows | Rust / Iced (tiny-skia + cosmic-text) | `desktop/` |
+| All | TinyASR + TinyLID (no external crates) | `upstream/` |
 
-  ```bash
-  rustup target add aarch64-apple-darwin x86_64-apple-darwin
-  ```
+### macOS
 
-- `git`, `curl`, `gzip`, `tar` and standard macOS tools
+Requirements: macOS 14 or later with Xcode Command Line Tools (`xcode-select --install`), and a
+Rust toolchain (edition 2024; tested with Cargo 1.101) with both Apple targets:
 
 ```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
 git clone https://github.com/ATMasoumi/AVA.git
 cd AVA
-
-# 1. Fetch the model weights into Resources/ (~75 MB download, SHA-256 verified)
-./scripts/download-models.sh
-
-# 2. Build build/AVA.app (universal binary)
-./scripts/build.sh
-
-# 3. Run it
+./scripts/download-models.sh                 # fetch + verify models (~75 MB archive download)
+ARCHS=arm64 ./scripts/build.sh               # faster: build only this Mac's architecture
+./scripts/build.sh                           # output: build/AVA.app (universal)
 open build/AVA.app
+./scripts/package-dmg.sh                     # output: dist/AVA-1.4.dmg
 ```
 
-Useful variations:
+macOS ties Accessibility, Input Monitoring and Microphone grants to the app's code signature.
+`scripts/build.sh` uses the keychain identity **`TinyASR Local Signing`** if it exists; override
+it with `CODESIGN_IDENTITY="Developer ID Application: ..."` or `CODESIGN_IDENTITY=-` for
+ad-hoc signing. The published DMG is not notarized; for wider distribution sign with a Developer
+ID and notarize with `notarytool`. The built app embeds the GPL corresponding source at
+`Contents/Resources/Source.tar.gz`.
+
+### Linux
+
+Requirements: Rust (edition 2024, tested with 1.101), a C compiler, `pkg-config` and ALSA
+headers (`libasound2-dev` on Debian/Ubuntu, `alsa-lib-devel` on Fedora):
 
 ```bash
-# Build only for this Mac's architecture (faster)
-ARCHS=arm64 ./scripts/build.sh
+sudo apt-get install -y build-essential pkg-config libasound2-dev
+rustup toolchain install 1.101.0 --profile minimal
+./scripts/download-models.sh
+./scripts/build-linux.sh                     # output: dist/AVA-1.4.0-linux-<arch>.tar.gz
 
-# Also create a distributable disk image in dist/AVA-1.4.dmg
-./scripts/package-dmg.sh
+# Optional cross/native target selection:
+TARGET=aarch64-unknown-linux-gnu ARCH_LABEL=aarch64 ./scripts/build-linux.sh
 ```
 
-### Code signing and permissions
+`scripts/build-linux.sh` runs `cargo build --release --locked` for `desktop/`, copies the binary,
+the four model files, the installer, `.desktop` entry and icon into a staging folder, and writes
+a tar.gz into `dist/`. The binary's model resolver looks for `AVA_RESOURCES`, then
+`<exe dir>/resources`, then `<exe dir>/../share/ava`, then `desktop/../Resources` for development
+builds.
 
-macOS ties Accessibility, Input Monitoring and Microphone grants to the app's code signature. A
-stable signing identity therefore keeps those grants across rebuilds.
+### Windows
 
-- `scripts/build.sh` uses the keychain identity **`TinyASR Local Signing`** if it exists. That is
-  the local self-signed certificate used for the published builds.
-- Override it with an env var, for example
-  `CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/build.sh`, or pass
-  `CODESIGN_IDENTITY=-` to force an ad-hoc signature.
-- If no identity is available, the script falls back to ad-hoc signing. Because the signature
-  then changes on every build, macOS drops the permissions and you must grant them again after
-  each rebuild.
+Requirements: Rust (edition 2024) with the MSVC build tools (`rustup` default host toolchain on
+Windows) and PowerShell. Git Bash is only needed for `download-models.sh` if the models are not
+already in `Resources\`.
 
-The published DMG is not notarized. For wider distribution, sign with a Developer ID and
-notarize with `notarytool`.
+```powershell
+.\scripts\download-models.sh              # from Git Bash, or copy the four files into Resources\
+.\scripts\build-windows.ps1               # output: dist\AVA-1.4.0-windows-x64.zip
+.\scripts\build-windows.ps1 -Target x86_64-pc-windows-gnu -Arch x64   # cross with MinGW-w64
+```
+
+`scripts/build-windows.ps1` runs `cargo build --release --locked` and stages `AVA.exe`,
+`resources\` and `README.txt` into a zip. Native MSVC builds link the C runtime statically
+(`-C target-feature=+crt-static`), so the packaged executable runs on a stock Windows 10/11
+installation. From macOS/Linux the same binary can be cross-compiled with `mingw-w64` by
+setting `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc`,
+`CC_x86_64_pc_windows_gnu=x86_64-w64-mingw32-gcc` and building with
+`-Target x86_64-pc-windows-gnu`.
+
+### Self-test and tests
+
+The desktop binary includes an offline self-test that exercises the exact model + session code
+used by the GUI:
+
+```bash
+# Inside desktop/ (or use the packaged binary with AVA_RESOURCES pointing at resources/)
+cargo test --manifest-path desktop/Cargo.toml
+cargo run --manifest-path desktop/Cargo.toml -- --self-test detect path/to/16k.wav
+cargo run --manifest-path desktop/Cargo.toml -- --self-test fa path/to/fa.wav
+cargo run --manifest-path desktop/Cargo.toml -- --self-test en path/to/en.wav
+cargo run --manifest-path desktop/Cargo.toml -- --self-test auto path/to/any.wav   # prints: fa<TAB>text
+```
+
+### Continuous integration
+
+[`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) builds Linux `x86_64`,
+Linux `aarch64` and Windows `x64` packages on every relevant push and pull request, runs the
+desktop tests and a binary smoke test, and uploads them as workflow artifacts. Pushing a `v*`
+tag attaches the packages and `SHA256SUMS.txt` to a GitHub Release.
 
 ### Models
 
@@ -158,39 +294,60 @@ model repository by `scripts/download-models.sh`:
 | `silero_vad.onnx.gz` | `silero_vad.onnx` | Voice activity detection |
 | `tinylid.bin.gz` | `tinylid.bin` | Spoken language identification |
 
-The script verifies the SHA-256 of every archive before unpacking it into `Resources/`. The app
-bundle keeps the GPL corresponding source at `Contents/Resources/Source.tar.gz`.
+The script verifies the SHA-256 of every archive before unpacking it into `Resources/`. Desktop
+release packages bundle these files so end users do not need to download models separately.
 
 ## Project structure
 
 ```text
 .
-├── app-source/              Swift sources for the macOS app
-│   ├── main.swift           App lifecycle, menus, Fn handling, dictation flow
-│   ├── Recognition.swift    TinyASR + TinyLID wrappers, microphone, PCM conversion
-│   ├── TextTarget.swift     Accessibility-based insertion into the focused field
-│   ├── FnHID.swift          HID fallback for Fn events
+├── app-source/                  Swift sources for the macOS app
+│   ├── main.swift               App lifecycle, menus, Fn handling, dictation flow
+│   ├── Recognition.swift        TinyASR + TinyLID wrappers, microphone, PCM conversion
+│   ├── TextTarget.swift         Accessibility-based insertion into the focused field
+│   ├── FnHID.swift              HID fallback for Fn events
 │   ├── ListeningFeedback.swift  Floating dictation control, waveform and sounds
 │   ├── DictationHistory.swift   Local transcript history and window
-│   └── Bridge.h             Bridging header for tinyasr.h / tinylid.h
-├── upstream/                Vendored TinyASR + TinyLID Rust/C library (see upstream/UPSTREAM.md)
+│   └── Bridge.h                 Bridging header for tinyasr.h / tinylid.h
+├── desktop/                     Rust/Iced app for Linux and Windows
+│   ├── src/
+│   │   ├── main.rs              CLI entry point, --self-test, single-instance lock
+│   │   ├── app.rs               Iced daemon, history/settings/control UI, dictation flow
+│   │   ├── recognition.rs       Worker thread, TinyASR sessions, TinyLID detector, Transcript
+│   │   ├── audio.rs             CPAL microphone capture, channel averaging, 16 kHz resampler
+│   │   ├── input.rs             Clipboard + synthetic keyboard insertion worker
+│   │   ├── platform/            Focus tracking/focus return (Windows, X11), work-area placement
+│   │   ├── tray.rs              System tray (KSNI on Linux, Win32 on Windows)
+│   │   ├── config.rs            Settings and history persistence
+│   │   ├── icon.rs              Shared PNG icon decoding for window/tray/UI
+│   │   └── single_instance.rs   Per-user single-instance lock
+│   ├── assets/fonts/            Bundled Vazirmatn (OFL) for Persian shaping
+│   ├── packaging/               Linux installer + .desktop/icon, Windows README
+│   └── Cargo.toml / Cargo.lock
+├── upstream/                    Vendored TinyASR + TinyLID Rust/C library (see upstream/UPSTREAM.md)
 ├── scripts/
-│   ├── download-models.sh   Fetch + verify model files
-│   ├── build.sh             Build AVA.app and embed Source.tar.gz
-│   ├── package-dmg.sh       Build AVA.app and create a DMG
-│   └── draw-icon.swift      Renders the original microphone icon
-├── Resources/               AppIcon.icns, AVA-Icon.png; downloaded models land here
-├── docs/                    Bilingual DMG guide
-├── Info.plist               Bundle metadata
+│   ├── download-models.sh       Fetch + verify model files
+│   ├── build.sh                 Build the macOS AVA.app and embed Source.tar.gz
+│   ├── package-dmg.sh           Build AVA.app and create a DMG
+│   ├── build-linux.sh           Build + package the Linux tar.gz
+│   ├── build-windows.ps1        Build + package the Windows zip
+│   └── draw-icon.swift          Renders the original microphone icon
+├── Resources/                   AppIcon.icns, AVA-Icon.png; downloaded models land here
+├── docs/                        Bilingual DMG guide
+├── .github/workflows/desktop.yml  CI for Linux/Windows packages and tagged releases
+├── Info.plist                   macOS bundle metadata
 ├── CHANGELOG.md
-└── LICENSE                  GPL-3.0
+└── LICENSE                      GPL-3.0
 ```
 
 ## Privacy
 
-AVA processes audio in memory on your Mac. It has no networking code, does not save recordings,
-and sends no analytics. Diagnostic logs (`subsystem == "local.tinyasr.dictation"`) record state
-changes such as permission status and the detected language — never audio or transcript text.
+AVA processes audio in memory on your computer. It has no networking code, does not save
+recordings, and sends no analytics. Completed transcripts and settings are stored locally in the
+app's data directory (`~/.local/share/ava/` on Linux, `%APPDATA%\AVA\` on Windows, Application
+Support on macOS). On macOS, diagnostic logs (`subsystem == "local.tinyasr.dictation"`) record
+state changes such as permission status and the detected language — never audio or transcript
+text.
 
 ## Credits and license
 
@@ -200,8 +357,13 @@ changes such as permission status and the detected language — never audio or t
 - **Models** (`fa.tzf`, `en-ru-uk.tzf`, `silero_vad.onnx`, `tinylid.bin`) from
   [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) on Hugging Face.
   Silero VAD is used as redistributed in that model repository.
+- **Vazirmatn** font by the Vazirmatn Project Authors, licensed under the SIL Open Font License
+  1.1 (`desktop/assets/fonts/OFL.txt`). Bundled in the Linux/Windows app for correct Persian
+  shaping.
 - **AVA** app code and icon are licensed under **GPL-3.0-or-later**; see [LICENSE](LICENSE) and
-  [upstream/LICENSE](upstream/LICENSE).
+  [upstream/LICENSE](upstream/LICENSE). The Linux/Windows app uses the Rust crates Iced,
+  cosmic-text, CPAL, enigo, arboard, global-hotkey, tray-icon, KSNI and others under their
+  respective permissive licenses.
 
 AVA is an independent project and is not affiliated with Telegram or the TinyASR authors.
 
@@ -209,64 +371,137 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 
 ## فارسی
 
-**AVA** یک برنامهٔ سبک دیکته برای macOS است. داخل هر فیلد متنی **Fn را نگه دارید**،
-به فارسی یا English صحبت کنید و رها کنید؛ AVA خودش زبان را تشخیص می‌دهد، با TinyASR متن را
-می‌نویسد و همان‌جا در محل مکان‌نما تایپ می‌کند. همه‌چیز **کاملاً آفلاین و روی مک شما** انجام
-می‌شود؛ صدا به اینترنت فرستاده نمی‌شود و برنامه هیچ درخواست شبکه‌ای ندارد.
+**AVA** یک برنامهٔ سبک دیکته برای macOS، لینوکس و ویندوز است. داخل هر فیلد متنی **کلید دیکته**
+را نگه دارید (در مک **Fn**، در لینوکس و ویندوز **F8**)، به فارسی یا English صحبت کنید و رها
+کنید؛ AVA خودش زبان را تشخیص می‌دهد، با TinyASR متن را می‌نویسد و همان‌جا در محل مکان‌نما تایپ
+می‌کند. همه‌چیز **کاملاً آفلاین و روی دستگاه شما** انجام می‌شود؛ صدا به اینترنت فرستاده نمی‌شود
+و برنامه هیچ درخواست شبکه‌ای ندارد.
 
 ### امکانات
 
-- **تشخیص خودکار فارسی/English** با TinyLID؛ انتخاب دستی فارسی یا English هم از منوی نوار بالا
-  در دسترس است.
-- **دیکته با نگه داشتن Fn** در هر برنامه‌ای که فیلد متنی فعال دارد.
-- **دیکته با کلیک** از کنترل شناور بالای Dock، همراه با موج زندهٔ صدا.
-- **تاریخچهٔ دیکته** برای دیدن و کپی کردن متن‌های تکمیل‌شده روی مک.
-- **آفلاین و خصوصی:** تشخیص گفتار، تشخیص زبان و تایپ همه محلی هستند؛ بدون حساب کاربری،
+- **تشخیص خودکار فارسی/English** با TinyLID؛ انتخاب دستی فارسی یا English از منوی برنامه و
+  بخش تنظیمات در دسترس است.
+- **دیکته با نگه داشتن کلید:** در مک **Fn**، در لینوکس و ویندوز **F8** (یا ترکیب‌های
+  Ctrl+Alt+Space، Ctrl+Shift+Space و Ctrl+Alt+D).
+- **دیکته با کلیک** از کنترل شناور پایین صفحه، همراه با موج زندهٔ صدا، دکمهٔ «پایان» و «لغو».
+- **تاریخچهٔ دیکته** روی همان دستگاه، با کپی یک‌کلیکی، برچسب زبان و نمایش زندهٔ متن.
+- **تایپ زنده** (پیش‌فرض در لینوکس/ویندوز با F8): جمله‌های قطعی‌شده همان‌طور که صحبت می‌کنید در
+  فیلد فعال تایپ می‌شوند و در پایان، ادامه و اصلاحات متن نهایی چسبانده می‌شود.
+- **آفلاین و خصوصی:** تشخیص گفتار، تشخیص زبان و درج متن همه محلی هستند؛ بدون حساب کاربری،
   تلمتری یا ارسال داده.
-- **برنامهٔ یونیورسال:** Apple Silicon و Intel، روی macOS 14 (Sonoma) یا جدیدتر.
-- **متن‌باز:** با مجوز GPL-3.0-or-later، بر پایهٔ TinyASR.
+- **برنامهٔ بومی برای هر سیستم‌عامل:**
+  - macOS 14 (Sonoma) یا جدیدتر، یونیورسال `arm64` + `x86_64` — برنامهٔ Swift/AppKit در
+    [`app-source/`](app-source).
+  - لینوکس `x86_64` و `aarch64` — برنامهٔ Rust/Iced در [`desktop/`](desktop)، با پشتیبانی X11 و
+    Wayland.
+  - ویندوز ۱۰/۱۱ `x64` — همان برنامهٔ Rust/Iced به‌صورت فایل اجرایی بدون نیاز به نصب.
+- **متن‌باز:** با مجوز GPL-3.0-or-later، بر پایهٔ [TinyASR](https://github.com/dkaraush/tinyasr).
 
 ### نصب
+
+**macOS**
 
 ۱. آخرین فایل **`AVA-<version>.dmg`** را از بخش
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) دانلود کنید.
 ۲. دی‌ام‌جی را باز کنید، **AVA** را به پوشهٔ **Applications** بکشید و از همان‌جا اجرا کنید.
-۳. بار اول این سه دسترسی را فعال کنید:
-   - **Microphone** برای ضبط دیکته
-   - **Accessibility** برای تایپ متن در فیلد فعال
-   - **Input Monitoring** برای دریافت کلید Fn
-۴. روی آیکون میکروفون AVA در نوار بالا کلیک کنید؛ هر دسترسی که هنوز داده نشده باشد همان‌جا
-   با لینک مستقیم به تنظیمات سیستم نمایش داده می‌شود.
+۳. بار اول این سه دسترسی را فعال کنید: **Microphone** برای ضبط، **Accessibility** برای تایپ در
+   فیلد فعال و **Input Monitoring** برای دریافت کلید Fn. هر دسترسی که هنوز داده نشده باشد در
+   منوی آیکون میکروفون AVA با لینک مستقیم به تنظیمات سیستم نمایش داده می‌شود.
 
-> **نکتهٔ Gatekeeper:** نسخه‌های منتشرشده با گواهی محلی امضا شده‌اند و توسط Apple notarize
-> نشده‌اند. اگر macOS در مک دیگری اجازهٔ اجرا نداد، روی AVA در Applications راست‌کلیک (یا
-> Control-کلیک) کنید و **Open** را بزنید. اگر باز هم مسدود شد:
->
-> ```bash
-> xattr -dr com.apple.quarantine /Applications/AVA.app
-> ```
+> **نکتهٔ Gatekeeper:** نسخه‌های مک با گواهی محلی امضا شده‌اند و توسط Apple notarize نشده‌اند.
+> اگر macOS اجازهٔ اجرا نداد، روی AVA در Applications راست‌کلیک (یا Control-کلیک) کنید و
+> **Open** را بزنید؛ اگر باز هم مسدود شد: `xattr -dr com.apple.quarantine /Applications/AVA.app`
+
+**لینوکس**
+
+۱. فایل **`AVA-1.4.0-linux-x86_64.tar.gz`** (یا `aarch64`) را از
+   [Releases](https://github.com/ATMasoumi/AVA/releases/latest) یا خروجی‌های آخرین اجرای
+   **Desktop (Linux & Windows)** در بخش Actions دانلود کنید.
+۲. فایل را استخراج کنید و نصب‌کننده را اجرا کنید:
+
+   ```bash
+   tar -xzf AVA-1.4.0-linux-x86_64.tar.gz
+   cd AVA-1.4.0-linux-x86_64
+   ./install.sh
+   ```
+
+   برنامه در `~/.local/lib/ava`، مدل‌ها در `~/.local/lib/ava/resources`، میان‌بر در منوی
+   برنامه‌ها و دستور `ava` در `~/.local/bin` نصب می‌شوند. برای تغییر مسیر نصب
+   `PREFIX=/some/prefix ./install.sh` را اجرا کنید. حذف برنامه:
+   `~/.local/lib/ava/install.sh --uninstall`.
+۳. AVA را از منوی برنامه‌ها اجرا کنید یا در ترمینال `ava` را بزنید.
+۴. اگر فایل `AVA` را دستی جابه‌جا کردید، پوشهٔ `resources` را کنار آن نگه دارید.
+
+پیش‌نیازها: لینوکس `x86_64` با glibc 2.35 یا جدیدتر (Ubuntu 22.04+، Debian 12+، Fedora 36+)
+یا لینوکس `aarch64` با glibc 2.39 یا جدیدتر (Ubuntu 24.04+)؛ کتابخانه‌های `libasound2` و
+`libxkbcommon` (در میزکارهای معمول از قبل نصب‌اند)؛ محیط X11 یا Wayland؛ و یک ورودی صوتی
+پیش‌فرض (PipeWire، PulseAudio یا ALSA). به GTK، AppIndicator یا Python نیازی نیست.
+
+**ویندوز**
+
+۱. فایل **`AVA-1.4.0-windows-x64.zip`** را از
+   [Releases](https://github.com/ATMasoumi/AVA/releases/latest) یا خروجی Actions دانلود کنید.
+۲. کل فایل zip را در یک پوشه (مثلاً `C:\Tools\AVA`) استخراج کنید.
+۳. **`AVA.exe`** را اجرا کنید و پوشهٔ `resources` را کنار آن نگه دارید.
+۴. AVA در نوار سیستم (tray) قرار می‌گیرد و پنجرهٔ تاریخچه و کنترل شناور پایین صفحه را نشان
+   می‌دهد. راست‌کلیک روی آیکون tray منوی تاریخچه، شروع/توقف، زبان، تایپ زنده و خروج را باز
+   می‌کند؛ کلیک چپ تاریخچه را باز می‌کند.
+
+> **نکتهٔ SmartScreen:** نسخه‌های عمومی با گواهی تجاری امضا نشده‌اند. اگر ویندوز پیام
+> «Windows protected your PC» را نشان داد، **More info** و سپس **Run anyway** را بزنید.
 
 ### استفاده
 
 ۱. داخل هر فیلد متنی در هر برنامه‌ای کلیک کنید.
-۲. **Fn را نگه دارید** و صحبت کنید. هنگام تشخیص زبان، موج صدا با صدای شما حرکت می‌کند.
-۳. Fn را رها کنید تا متن نهایی تکمیل و در محل مکان‌نما درج شود.
+۲. **F8** (لینوکس/ویندوز) یا **Fn** (مک) را نگه دارید و صحبت کنید. هنگام تشخیص زبان، موج صدا با
+   صدای شما حرکت می‌کند.
+۳. کلید را رها کنید تا متن نهایی تکمیل و در محل مکان‌نما درج شود.
 
-برای ضبط با کلیک، نشانگر را روی کنترل بالای Dock ببرید و روی میکروفون کلیک کنید. علامت ✓ ضبط
-را تمام می‌کند و × آن را لغو می‌کند. متن نهایی در تاریخچه ظاهر می‌شود و اگر فیلد اولیه هنوز
-فعال باشد، همان‌جا هم درج می‌شود. در هر دو روش، بدون فیلد متن هم می‌توانید دیکته کنید و متن را
-هنگام تشخیص در پنجرهٔ تاریخچه ببینید.
+برای ضبط با کلیک، روی کنترل شناور پایین صفحه **«شروع دیکته»** را بزنید (در مک: دکمهٔ میکروفون).
+**«پایان»** ضبط را تمام می‌کند و **«لغو»** آن را دور می‌ریزد. متن نهایی در **تاریخچهٔ دیکته**
+ظاهر می‌شود و اگر فیلد اولیه هنوز فعال باشد همان‌جا درج می‌شود. در هر دو روش، بدون فیلد متن هم
+می‌توانید دیکته کنید و متن را زنده در پنجرهٔ تاریخچه ببینید.
 
-- تشخیص خودکار پیش‌فرض است. برای انتخاب دستی زبان، از منوی نوار بالا «فارسی» یا «English» را
-  انتخاب کنید؛ «تشخیص خودکار زبان» دوباره به حالت خودکار برمی‌گردد.
-- اگر پیش از تصمیم مطمئن، Fn را رها کنید، AVA بر اساس کل صدای ضبط‌شده زبان محتمل‌تر را انتخاب
+- **تشخیص خودکار** پیش‌فرض است. برای انتخاب دستی زبان، از منوی tray/نوار بالا یا بخش
+  **تنظیمات** پنجرهٔ تاریخچه «فارسی» یا «English» را انتخاب کنید؛ «تشخیص خودکار زبان» دوباره به
+  حالت خودکار برمی‌گردد.
+- اگر کلید را پیش از تصمیم مطمئن رها کنید، AVA بر اساس کل صدای ضبط‌شده زبان محتمل‌تر را انتخاب
   می‌کند.
-- با عوض کردن برنامه یا کلیک روی جای دیگر، دیکتهٔ Fn متوقف می‌شود تا متن در جای اشتباه تایپ
-  نشود.
+- در لینوکس و ویندوز، کلیک روی کنترل شناور تمرکز را موقتاً می‌گیرد؛ AVA پنجرهٔ ویرایشگر قبلی را
+  به خاطر می‌سپارد و پیش از تایپ یا چسباندن، تمرکز را به آن برمی‌گرداند.
+- اگر تا ۳ ثانیه صدایی از میکروفون نرسد، AVA ضبط را متوقف می‌کند و پیام می‌دهد؛ در حالت شنیدن
+  گیر نمی‌کند.
+- متن نهایی با Ctrl+V درج می‌شود. به‌طور پیش‌فرض AVA متن سادهٔ قبلی کلیپ‌بورد را پس از چسباندن
+  موفق برمی‌گرداند (قابل خاموش کردن در تنظیمات). اگر درج ممکن نباشد، متن در تاریخچه و کلیپ‌بورد
+  می‌ماند تا با Ctrl+V دستی بچسبانید.
+- **تایپ زنده** با کلید F8 فعال است: با قطعی شدن هر جمله، همان بخش در فیلد فعال تایپ می‌شود و
+  هنگام رها کردن F8 ادامه و اصلاحات متن نهایی چسبانده می‌شود. با کلیدهای ترکیبی (Ctrl/Alt)
+  مدیفایرها هنگام صحبت نگه داشته می‌شوند، بنابراین تایپ زنده غیرفعال است و متن نهایی پس از رها
+  کردن کلید چسبانده می‌شود. در دیکته با کلیک نیز متن هنگام زدن «پایان» درج می‌شود.
+
+### نکته‌های لینوکس و Wayland
+
+- **X11:** همهٔ امکانات کار می‌کند: کلید نگه‌داشتنی سراسری، بازگرداندن تمرکز پس از کنترل شناور،
+  تایپ زنده و چسباندن از کلیپ‌بورد.
+- **Wayland:** محیط‌های Wayland اجازه نمی‌دهند برنامه‌های معمولی کلید سراسری بگیرند یا پنجرهٔ فعال
+  را بخوانند/تغییر دهند. AVA نشست Wayland را تشخیص می‌دهد و به‌جای نشان‌دادن F8 به‌عنوان کلید فعال،
+  پیام راهنما نشان می‌دهد؛ کنترل شناور و پنجرهٔ تاریخچه همچنان کار می‌کنند. در دیکتهٔ کلیکی، متن
+  نهایی در تاریخچه ذخیره و در کلیپ‌بورد قرار می‌گیرد: «شروع دیکته» را بزنید، صحبت کنید، «پایان» را
+  بزنید و سپس در ویرایشگر با Ctrl+V بچسبانید. برای درج مستقیم متن، دیکته را از منوی tray شروع و
+  تمام کنید تا تمرکز روی ویرایشگر بماند. اگر محیط از پروتکل صفحه‌کلید مجازی پشتیبانی کند (مثلاً
+  wlroots/KDE)، تایپ و چسباندن از همان مسیر انجام می‌شود؛ وگرنه متن در کلیپ‌بورد می‌ماند تا دستی
+  بچسبانید. ورود به نشست X11/Xorg (در صورت وجود) همهٔ امکانات، از جمله کلید نگه‌داشتنی سراسری و
+  بازگرداندن خودکار تمرکز از کنترل شناور، را فعال می‌کند.
+- صدا از دستگاه پیش‌فرض PipeWire/PulseAudio/ALSA گرفته می‌شود و هیچ ضبطی روی دیسک ذخیره
+  نمی‌شود. تنظیمات و تاریخچه در `~/.local/share/ava/` هستند.
 
 ### ساخت از سورس
 
-پیش‌نیازها: macOS 14 یا جدیدتر، Xcode Command Line Tools، و Rust با هر دو هدف Apple:
+مخزن دو رابط کاربری مستقل روی یک موتور مشترک دارد: برنامهٔ Swift در `app-source/` برای macOS و
+برنامهٔ Rust/Iced در `desktop/` برای لینوکس و ویندوز. موتور TinyASR/TinyLID در `upstream/`
+قرار دارد و تغییر نکرده است.
+
+**macOS**
 
 ```bash
 xcode-select --install                       # اگر نصب نیست
@@ -274,22 +509,70 @@ rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
 git clone https://github.com/ATMasoumi/AVA.git
 cd AVA
-./scripts/download-models.sh                 # دانلود و بررسی SHA-256 مدل‌ها (~۷۵ مگابایت)
-./scripts/build.sh                           # خروجی: build/AVA.app
+./scripts/download-models.sh                 # دانلود و بررسی SHA-256 مدل‌ها
+./scripts/build.sh                           # خروجی: build/AVA.app (یونیورسال)
 open build/AVA.app
 
 ARCHS=arm64 ./scripts/build.sh               # ساخت سریع‌تر فقط برای معماری همین مک
 ./scripts/package-dmg.sh                     # ساخت dist/AVA-1.4.dmg
 ```
 
-مدل‌ها به‌دلیل حجم در Git نگهداری نمی‌شوند و اسکریپت دانلود آن‌ها را از مخزن رسمی
-TinyASR در Hugging Face می‌گیرد و checksum آن‌ها را بررسی می‌کند. خروجی ساخت، سورس کامل را
-برای رعایت GPL در `Contents/Resources/Source.tar.gz` داخل برنامه قرار می‌دهد.
+خروجی ساخت، سورس کامل را برای رعایت GPL در `Contents/Resources/Source.tar.gz` قرار می‌دهد.
+`scripts/build.sh` از هویت **`TinyASR Local Signing`** استفاده می‌کند؛ با
+`CODESIGN_IDENTITY` می‌توان آن را عوض کرد.
+
+**لینوکس**
+
+```bash
+sudo apt-get install -y build-essential pkg-config libasound2-dev
+rustup toolchain install 1.101.0 --profile minimal
+./scripts/download-models.sh
+./scripts/build-linux.sh                     # خروجی: dist/AVA-1.4.0-linux-<arch>.tar.gz
+```
+
+**ویندوز**
+
+```powershell
+# در Git Bash اگر مدل‌ها هنوز در Resources\ نیستند:
+.\scripts\download-models.sh
+.\scripts\build-windows.ps1                  # خروجی: dist\AVA-1.4.0-windows-x64.zip
+```
+
+**آزمون خودکار و تست‌ها**
+
+```bash
+cargo test --manifest-path desktop/Cargo.toml
+cargo run --manifest-path desktop/Cargo.toml -- --self-test detect path/to/16k.wav
+cargo run --manifest-path desktop/Cargo.toml -- --self-test fa path/to/fa.wav
+cargo run --manifest-path desktop/Cargo.toml -- --self-test en path/to/en.wav
+cargo run --manifest-path desktop/Cargo.toml -- --self-test auto path/to/any.wav
+```
+
+گردش‌کار [`.github/workflows/desktop.yml`](.github/workflows/desktop.yml) در هر push مرتبط،
+بسته‌های لینوکس `x86_64`، لینوکس `aarch64` و ویندوز `x64` را می‌سازد، تست‌ها و اجرای آزمایشی
+برنامه را انجام می‌دهد و آن‌ها را به‌عنوان artifact بارگذاری می‌کند. با push برچسب `v*`، همین
+بسته‌ها به‌همراه `SHA256SUMS.txt` به GitHub Release پیوست می‌شوند.
+
+### مدل‌ها
+
+مدل‌ها به‌دلیل حجم در Git نگهداری نمی‌شوند و اسکریپت `scripts/download-models.sh` آن‌ها را از
+مخزن رسمی TinyASR در Hugging Face می‌گیرد و SHA-256 هر آرشیو را بررسی می‌کند:
+
+| آرشیو | فایل استخراج‌شده | کاربرد |
+| --- | --- | --- |
+| `fa.tzf.gz` | `fa.tzf` | تشخیص گفتار فارسی |
+| `en-ru-uk.tzf.gz` | `en-ru-uk.tzf` | تشخیص گفتار انگلیسی |
+| `silero_vad.onnx.gz` | `silero_vad.onnx` | تشخیص فعالیت صوتی |
+| `tinylid.bin.gz` | `tinylid.bin` | تشخیص زبان گفتار |
+
+بسته‌های انتشار لینوکس و ویندوز این فایل‌ها را همراه خود دارند و کاربر نهایی نیازی به دانلود
+جداگانهٔ مدل‌ها ندارد.
 
 ### مجوز
 
 کد AVA و آیکون آن با مجوز **GPL-3.0-or-later** منتشر شده‌اند. TinyASR و TinyLID اثر
 [dkaraush](https://github.com/dkaraush/tinyasr) هستند و مدل‌ها از
 [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) گرفته شده‌اند.
-AVA پروژه‌ای مستقل است و وابستگی به Telegram یا نویسندگان TinyASR ندارد. متن کامل مجوز در
+فونت **Vazirmatn** با مجوز SIL Open Font License 1.1 همراه برنامهٔ لینوکس/ویندوز است. AVA
+پروژه‌ای مستقل است و وابستگی به Telegram یا نویسندگان TinyASR ندارد. متن کامل مجوز در
 [LICENSE](LICENSE) و [upstream/LICENSE](upstream/LICENSE) موجود است.

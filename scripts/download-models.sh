@@ -23,7 +23,11 @@ fetch() {
   curl -fL --retry 3 --retry-delay 2 --progress-bar -o "$work/$archive" "$base/$archive"
 
   local actual
-  actual="$(shasum -a 256 "$work/$archive" | awk '{print $1}')"
+  if command -v shasum >/dev/null 2>&1; then
+    actual="$(shasum -a 256 "$work/$archive" | awk '{print $1}')"
+  else
+    actual="$(sha256sum "$work/$archive" | awk '{print $1}')"
+  fi
   if [[ "$actual" != "$expected" ]]; then
     printf 'error: checksum mismatch for %s\n  expected %s\n  got      %s\n' \
       "$archive" "$expected" "$actual" >&2
