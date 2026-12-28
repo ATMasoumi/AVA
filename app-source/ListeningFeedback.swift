@@ -248,16 +248,50 @@ final class ListeningFeedback: NSObject {
         }
     }
 
+    private var dockVisibilityCheckedAt: TimeInterval = 0
+    private var dockWasOnScreen = false
+
+    private func dockIsOnScreen() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - dockVisibilityCheckedAt < 0.12 { return dockWasOnScreen }
+        dockVisibilityCheckedAt = now
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                       kCGNullWindowID) as? [[String: Any]] else {
+            dockWasOnScreen = false
+            return false
+        }
+        let pid = Int(dock.processIdentifier)
+        dockWasOnScreen = windows.contains { window in
+            guard let owner = window[kCGWindowOwnerPID as String] as? Int,
+                  let layer = window[kCGWindowLayer as String] as? Int,
+                  let alpha = window[kCGWindowAlpha as String] as? Double else { return false }
+            return owner == pid && layer == 20 && alpha > 0.01
+        }
+        return dockWasOnScreen
+    }
+
     private func dockFrame(for size: NSSize) -> NSRect? {
         let screens = NSScreen.screens
-        let dockVisible = screens.first(where: { $0.visibleFrame.minY > $0.frame.minY })
-        guard let screen = dockVisible ?? screens.first else { return nil }
+        func hasDockInset(_ screen: NSScreen) -> Bool {
+            let frame = screen.frame
+            let visible = screen.visibleFrame
+            return visible.minY > frame.minY || visible.minX > frame.minX || visible.maxX < frame.maxX
+        }
+        guard let screen = screens.first(where: hasDockInset) ?? screens.first else { return nil }
+        let frame = screen.frame
         let visible = screen.visibleFrame
-        // Float just above the Dock when it is on screen. When the Dock is
-        // hidden (auto-hide, full screen, or absent), stay pinned to the
-        // bottom edge of the display rather than keeping an empty gap.
-        let y = dockVisible != nil ? visible.minY + 10 : screen.frame.minY + 6
-        return NSRect(x: (visible.midX - size.width / 2).rounded(), y: y,
+        let hasDockArea = hasDockInset(screen)
+        // `visibleFrame` still reserves the Dock's strip inside a full-screen
+        // space, even though macOS removes the Dock from the display. Check
+        // whether the Dock is actually on screen before leaving a gap for it.
+        if dockIsOnScreen() && hasDockArea {
+            return NSRect(x: (visible.midX - size.width / 2).rounded(), y: visible.minY + 10,
+                          width: size.width, height: size.height)
+        }
+        // Dock is hidden (auto-hide, full-screen space, or absent): pin the
+        // control to the bottom edge of the display.
+        return NSRect(x: (frame.midX - size.width / 2).rounded(), y: frame.minY + 6,
                       width: size.width, height: size.height)
     }
 
