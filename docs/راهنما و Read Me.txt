@@ -1,0 +1,31 @@
+AVA
+دیکتهٔ آفلاین فارسی و English با TinyASR · macOS 14 (Sonoma) یا جدیدتر · Apple Silicon و Intel
+
+نصب و استفاده
+۱. برنامه را روی پوشهٔ Applications بکشید و از همان‌جا باز کنید.
+۲. بار اول برنامه خودش دسترسی‌ها را درخواست می‌کند: Microphone، Accessibility و Input Monitoring را فعال کنید.
+۳. زبان به‌صورت پیش‌فرض روی «تشخیص خودکار زبان» است و بین فارسی و English تشخیص می‌دهد؛
+   از منوی نوار بالا می‌توانید فارسی یا English را دستی انتخاب کنید.
+   داخل یک فیلد متن کلیک کنید، Fn را نگه دارید و صحبت کنید. موج روی صفحه یعنی برنامه
+   در حال گوش دادن است. شروع و پایان ضبط هر کدام صدای کوتاهی دارند. با رها کردن Fn متن نهایی می‌شود.
+مدل‌های هر دو زبان و مدل تشخیص زبان داخل برنامه‌اند. تبدیل صدا روی مک انجام می‌شود و به اینترنت نیاز ندارد.
+
+Install and use
+1. Drag AVA to Applications and open it from there.
+2. On first launch the app asks for its permissions: grant Microphone, Accessibility and Input Monitoring.
+3. Language defaults to automatic detection between Persian and English; pick Persian or English
+   from the menu bar if you want to force one. Focus a text field, hold Fn while speaking,
+   and release Fn to finalize the text. A waveform appears while listening,
+   and separate sounds mark when dictation starts and stops.
+Both language models and the language-detection model are included. Speech recognition runs
+offline on your Mac.
+
+This build is signed with a local certificate and has not been notarized by Apple, so
+Gatekeeper may block first launch on another Mac. Right-click AVA and choose Open, or see
+Apple's guidance for apps outside the App Store:
+https://support.apple.com/en-us/102445
+
+Project, source and issues: https://github.com/ATMasoumi/AVA
+AVA is based on TinyASR (https://github.com/dkaraush/tinyasr). TinyASR and AVA are licensed
+under GPL-3.0-or-later. The source is included under Contents/Resources/Source.tar.gz inside
+the app.

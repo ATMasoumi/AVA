@@ -1,0 +1,11 @@
+.DS_Store
+
+# Build outputs
+/build/
+/dist/
+/upstream/target/
+
+# Model weights are fetched by scripts/download-models.sh (SHA-256 pinned)
+/Resources/*.tzf
+/Resources/silero_vad.onnx
+/Resources/tinylid.bin
