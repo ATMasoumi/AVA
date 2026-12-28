@@ -250,11 +250,13 @@ final class ListeningFeedback: NSObject {
 
     private func dockFrame(for size: NSSize) -> NSRect? {
         let screens = NSScreen.screens
-        guard let screen = screens.first(where: { $0.visibleFrame.minY > $0.frame.minY }) ?? screens.first else {
-            return nil
-        }
+        let dockVisible = screens.first(where: { $0.visibleFrame.minY > $0.frame.minY })
+        guard let screen = dockVisible ?? screens.first else { return nil }
         let visible = screen.visibleFrame
-        let y = max(visible.minY + 10, screen.frame.minY + 27)
+        // Float just above the Dock when it is on screen. When the Dock is
+        // hidden (auto-hide, full screen, or absent), stay pinned to the
+        // bottom edge of the display rather than keeping an empty gap.
+        let y = dockVisible != nil ? visible.minY + 10 : screen.frame.minY + 6
         return NSRect(x: (visible.midX - size.width / 2).rounded(), y: y,
                       width: size.width, height: size.height)
     }
