@@ -9,8 +9,7 @@ use std::time::Duration;
 use raw_window_handle::RawWindowHandle;
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
-    Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask, StackMode,
-    Window,
+    Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask, Window,
 };
 
 #[derive(Clone)]
@@ -149,9 +148,6 @@ pub fn place_control(handle: RawWindowHandle) -> bool {
         return false;
     };
     let root = connection.setup().roots[screen].root;
-    let Some(workarea_atom) = intern(&connection, b"_NET_WORKAREA") else {
-        return false;
-    };
     let Some(geometry) = connection
         .get_geometry(window_id)
         .ok()
@@ -161,42 +157,63 @@ pub fn place_control(handle: RawWindowHandle) -> bool {
     };
     let width = i64::from(geometry.width);
     let height = i64::from(geometry.height);
-    let (work_x, work_y, work_w, work_h) = connection
-        .get_property(false, root, workarea_atom, AtomEnum::CARDINAL, 0, 4)
-        .ok()
-        .and_then(|cookie| cookie.reply().ok())
-        .and_then(|reply| {
-            let values: Vec<u32> = reply.value32()?.collect();
-            if values.len() >= 4 && values[2] > 0 && values[3] > 0 {
-                Some((
-                    i64::from(values[0]),
-                    i64::from(values[1]),
-                    i64::from(values[2]),
-                    i64::from(values[3]),
-                ))
-            } else {
-                None
-            }
-        })
-        .unwrap_or((
-            0,
-            0,
-            i64::from(connection.setup().roots[screen].width_in_pixels),
-            i64::from(connection.setup().roots[screen].height_in_pixels),
-        ));
+    let root_width = i64::from(connection.setup().roots[screen].width_in_pixels);
+    let root_height = i64::from(connection.setup().roots[screen].height_in_pixels);
+    let (mut work_x, mut work_y, mut work_w, mut work_h) = (0, 0, root_width, root_height);
+
+    // _NET_WORKAREA holds one (x, y, width, height) tuple per desktop.
+    if let Some(reply) = intern(&connection, b"_NET_WORKAREA").and_then(|atom| {
+        connection
+            .get_property(false, root, atom, AtomEnum::CARDINAL, 0, 256)
+            .ok()?
+            .reply()
+            .ok()
+    }) {
+        let values: Vec<u32> = reply
+            .value32()
+            .map(|iter| iter.collect())
+            .unwrap_or_default();
+        let desktop = intern(&connection, b"_NET_CURRENT_DESKTOP")
+            .and_then(|atom| {
+                connection
+                    .get_property(false, root, atom, AtomEnum::CARDINAL, 0, 1)
+                    .ok()?
+                    .reply()
+                    .ok()
+            })
+            .and_then(|reply| reply.value32().and_then(|mut iter| iter.next()))
+            .unwrap_or(0) as usize;
+        let offset = desktop.saturating_mul(4);
+        if let Some(area) = values
+            .get(offset..offset + 4)
+            .or_else(|| values.get(0..4))
+            .filter(|area| area[2] > 0 && area[3] > 0)
+        {
+            work_x = i64::from(area[0]);
+            work_y = i64::from(area[1]);
+            work_w = i64::from(area[2]);
+            work_h = i64::from(area[3]);
+        }
+    }
+
     let x = (work_x + (work_w - width) / 2).max(work_x);
     let y = (work_y + work_h - height - 12).max(work_y);
-    let configured = connection
-        .configure_window(
-            window_id,
-            &ConfigureWindowAux::new()
-                .x(x as i32)
-                .y(y as i32)
-                .stack_mode(StackMode::ABOVE),
-        )
-        .is_ok();
+
+    // Window managers intercept ConfigureRequest for their frames, so this
+    // works both on a bare X server (Xvfb) and on reparenting desktops
+    // (Openbox, Xfwm, KWin, Mutter, ...).
+    let cookie = connection.configure_window(
+        window_id,
+        &ConfigureWindowAux::new().x(x as i32).y(y as i32),
+    );
     let _ = connection.flush();
-    configured
+    // Wait for the X server to process the request before closing this
+    // short-lived connection; closing immediately after a bare flush can drop
+    // the ConfigureRequest before the window manager sees it.
+    match cookie {
+        Ok(cookie) => cookie.check().is_ok(),
+        Err(_) => false,
+    }
 }
 
 fn intern(connection: &impl Connection, name: &[u8]) -> Option<Atom> {

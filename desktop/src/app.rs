@@ -151,6 +151,11 @@ pub struct App {
     registered_hotkey: Option<HotKey>,
     tray: Option<TrayHandle>,
     window_icon: Option<window::Icon>,
+    /// A freshly mapped X11 window is not managed by the window manager yet,
+    /// so _NET_MOVERESIZE_WINDOW can arrive too early. Retry placement a few
+    /// times over the first ~1.5 s; this also re-asserts topmost on Windows.
+    control_placements_left: u8,
+    control_place_next: Instant,
 }
 
 impl App {
@@ -200,6 +205,8 @@ impl App {
             registered_hotkey: None,
             tray,
             window_icon,
+            control_placements_left: 0,
+            control_place_next: Instant::now(),
         };
         app.install_hotkey();
         app.refresh_tray();
@@ -250,13 +257,11 @@ impl App {
             Message::ControlOpened(id) => {
                 self.control_id = Some(id);
                 // The compositor/WM may have placed the floating control over
-                // the taskbar/panel; move it into the usable work area.
-                window::run(id, |window| {
-                    if let Ok(handle) = window.window_handle() {
-                        crate::platform::place_control_window(handle.as_raw());
-                    }
-                })
-                .map(|_| Message::Noop)
+                // the taskbar/panel; move it into the usable work area now and
+                // retry via `poll` while the window manager finishes mapping it.
+                self.control_placements_left = 6;
+                self.control_place_next = Instant::now();
+                self.place_control(id)
             }
             Message::WindowClosed(id) => {
                 if Some(id) == self.history_id {
@@ -264,6 +269,7 @@ impl App {
                 }
                 if Some(id) == self.control_id {
                     self.control_id = None;
+                    self.control_placements_left = 0;
                 }
                 Task::none()
             }
@@ -532,7 +538,24 @@ impl App {
             self.notice = None;
             self.notice_until = None;
         }
+        if self.control_placements_left > 0
+            && Instant::now() >= self.control_place_next
+            && let Some(id) = self.control_id
+        {
+            self.control_placements_left -= 1;
+            self.control_place_next = Instant::now() + Duration::from_millis(250);
+            return self.place_control(id);
+        }
         Task::none()
+    }
+
+    fn place_control(&self, id: window::Id) -> Task<Message> {
+        window::run(id, |window| {
+            if let Ok(handle) = window.window_handle() {
+                crate::platform::place_control_window(handle.as_raw());
+            }
+        })
+        .map(|_| Message::Noop)
     }
 
     fn handle_hotkey(&mut self, id: u32, state: HotKeyState) {
