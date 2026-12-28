@@ -20,11 +20,9 @@
 	<string>5</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
-	<key>LSUIElement</key>
-	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>AVA uses your microphone for on-device dictation while you hold Fn.</string>
+	<string>AVA uses your microphone for on-device dictation when you click the dictation control or hold Fn.</string>
 </dict>
 </plist>

@@ -8,21 +8,37 @@ private let diagnostics = Logger(subsystem: "local.tinyasr.dictation", category:
 
 final class DictationRun {
     let id = UUID()
-    let target: TextTarget
+    let target: TextTarget?
+    let destinationPID: pid_t?
+    let fromControl: Bool
+    var windowDestination: FocusedWindowDestination?
     var acceptingText = true
+    var liveInsertionFailed = false
     var finishing = false
     var receivedAudio = false
-    var displayedText = false
     var detectedLanguage: SpeechLanguage?
     var lastMeterDraw: TimeInterval = 0
 
-    init(target: TextTarget) { self.target = target }
+    init(target: TextTarget?, destinationPID: pid_t?, windowDestination: FocusedWindowDestination?,
+         fromControl: Bool, language: SpeechLanguage?) {
+        self.target = target
+        self.destinationPID = destinationPID
+        self.windowDestination = windowDestination
+        self.fromControl = fromControl
+        self.detectedLanguage = language
+    }
 }
 
 final class DictationApp: NSObject, NSApplicationDelegate {
     private let recognition = RecognitionWorker(resources: Bundle.main.resourceURL!)
     private let microphone = Microphone()
-    private lazy var feedback = ListeningFeedback()
+    private lazy var history = DictationHistory()
+    private lazy var historyWindow = HistoryWindow(history: history)
+    private lazy var feedback = ListeningFeedback(
+        onStart: { [weak self] in self?.beginFromControl() },
+        onCancel: { [weak self] in self?.cancelFromControl() },
+        onFinish: { [weak self] in self?.stop() }
+    )
     private var mode = LanguageMode(rawValue: UserDefaults.standard.string(forKey: "language") ?? "") ?? .auto
     private var run: DictationRun?
     private var tap: CFMachPort?
@@ -60,6 +76,8 @@ final class DictationApp: NSObject, NSApplicationDelegate {
             return
         }
         installMenu()
+        feedback.show()
+        showHistory()
         appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.cancelForInteraction() }
@@ -73,13 +91,18 @@ final class DictationApp: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         startRequest?.cancel()
-        if run != nil { feedback.stop() }
+        TextTarget.restoreClipboard()
         microphone.stop()
         watcher?.invalidate()
         if let appSwitchObserver { NSWorkspace.shared.notificationCenter.removeObserver(appSwitchObserver) }
         hid = nil
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         if let tap { CFMachPortInvalidate(tap) }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showHistory()
+        return false
     }
 
     private func item(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -89,11 +112,32 @@ final class DictationApp: NSObject, NSApplicationDelegate {
     }
 
     private func installMenu() {
+        let mainMenu = NSMenu()
+        let appMenuItem = NSMenuItem()
+        let appMenu = NSMenu()
+        let historyItem = item("Dictation History", #selector(showHistory))
+        historyItem.keyEquivalent = "1"
+        appMenu.addItem(historyItem)
+        appMenu.addItem(.separator())
+        let quitItem = item("Quit AVA", #selector(quit))
+        quitItem.keyEquivalent = "q"
+        appMenu.addItem(quitItem)
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+
+        let editMenuItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+        NSApplication.shared.mainMenu = mainMenu
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
         menu.autoenablesItems = false
         statusLine.isEnabled = false
         menu.addItem(statusLine)
+        menu.addItem(item("Dictation History", #selector(showHistory)))
         let helpLine = NSMenuItem(title: "روی فیلد متن کلیک کنید و Fn را نگه دارید", action: nil, keyEquivalent: "")
         helpLine.isEnabled = false
         menu.addItem(helpLine)
@@ -201,6 +245,13 @@ final class DictationApp: NSObject, NSApplicationDelegate {
     @objc private func chooseEnglish() { choose(.english) }
     @objc private func quit() { NSApplication.shared.terminate(nil) }
 
+    @objc private func showHistory() {
+        if historyWindow.window?.isMiniaturized == true { historyWindow.window?.deminiaturize(nil) }
+        historyWindow.showWindow(nil)
+        NSApplication.shared.activate()
+        historyWindow.window?.makeKeyAndOrderFront(nil)
+    }
+
     private func choose(_ mode: LanguageMode) {
         guard run == nil else { return }
         self.mode = mode
@@ -285,6 +336,8 @@ final class DictationApp: NSObject, NSApplicationDelegate {
             return consumed
         }
         if type != .flagsChanged && type != .keyUp {
+            if type == .leftMouseDown, let run, run.fromControl, run.windowDestination != nil,
+               feedback.containsMouseEvent(event) { return false }
             cancelForInteraction()
         }
         return false
@@ -324,11 +377,25 @@ final class DictationApp: NSObject, NSApplicationDelegate {
             if microphoneAccess == .notDetermined { requestMicrophone() }
             return
         }
-        guard let target = TextTarget.focused() else {
-            reportProblem("اول روی یک فیلد متن کلیک کنید.")
+        start(fromControl: false)
+    }
+
+    private func beginFromControl() {
+        guard run == nil else { return }
+        microphoneAccess = AVCaptureDevice.authorizationStatus(for: .audio)
+        guard microphoneAccess == .authorized else {
+            reportProblem("دسترسی میکروفون لازم است.")
+            requestMicrophone()
             return
         }
-        start(target)
+        start(fromControl: true)
+    }
+
+    private func cancelFromControl() {
+        guard let run, run.fromControl, !run.finishing else { return }
+        diagnostics.notice("Dictation canceled from the floating control")
+        run.acceptingText = false
+        stop()
     }
 
     private func releaseFn() {
@@ -337,7 +404,11 @@ final class DictationApp: NSObject, NSApplicationDelegate {
         grabbedFn = false
         startRequest?.cancel()
         startRequest = nil
-        DispatchQueue.main.async { [weak self] in self?.stop() }
+        guard let run, !run.fromControl else { return }
+        DispatchQueue.main.async { [weak self, weak run] in
+            guard let self, let run, self.run === run else { return }
+            self.stop()
+        }
     }
 
     private func reportProblem(_ message: String) {
@@ -351,6 +422,8 @@ final class DictationApp: NSObject, NSApplicationDelegate {
         startRequest?.cancel()
         startRequest = nil
         guard let run else { return }
+        run.windowDestination = nil
+        guard !run.fromControl, run.target != nil else { return }
         run.acceptingText = false
         if !run.finishing {
             DispatchQueue.main.async { [weak self] in
@@ -360,10 +433,17 @@ final class DictationApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func start(_ target: TextTarget) {
-        let run = DictationRun(target: target)
+    private func start(fromControl: Bool) {
+        let destinationPID = TextTarget.frontmostEditorPID
+        let trusted = AXIsProcessTrusted()
+        let target = trusted ? TextTarget.focused(in: destinationPID) : nil
+        let windowDestination = trusted ? FocusedWindowDestination.capture(in: destinationPID) : nil
+        let run = DictationRun(target: target, destinationPID: destinationPID,
+                               windowDestination: windowDestination, fromControl: fromControl, language: mode.language)
         self.run = run
         failure = nil
+        let destinationID = destinationPID.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+        diagnostics.notice("Dictation destination: \(destinationID ?? "none", privacy: .public); accessible field: \(target != nil)")
         let runMode = mode
         recognition.begin(run.id, mode: runMode, failed: { [weak self, weak run] error in
             guard let self, let run, self.run === run else { return }
@@ -372,10 +452,9 @@ final class DictationApp: NSObject, NSApplicationDelegate {
             self.stop()
             self.feedback.problem("مدل دیکته بارگیری نشد.")
         }, languageDetected: { [weak self, weak run] language in
-            guard let self, let run, self.run === run, !run.finishing else { return }
+            guard let self, let run, self.run === run, run.acceptingText else { return }
             run.detectedLanguage = language
             diagnostics.notice("Language detected: \(language.rawValue, privacy: .public)")
-            self.feedback.languageDetected(language)
             self.refresh()
         })
         do {
@@ -396,18 +475,22 @@ final class DictationApp: NSObject, NSApplicationDelegate {
                 }
                 self.recognition.push(samples, id: run.id) { [weak self, weak run] transcript in
                     guard let self, let run, self.run === run, run.acceptingText else { return }
-                    if !run.target.apply(transcript, final: false) {
-                        run.acceptingText = false
-                        self.stop()
-                        self.reportProblem("نوشتن در این فیلد ممکن نشد.")
-                    } else if !run.displayedText, !transcript.liveText.isEmpty {
-                        run.displayedText = true
-                        diagnostics.notice("Recognition produced live text")
+                    self.history.updateDraft(transcript.liveText, language: run.detectedLanguage)
+                    guard !run.finishing, !run.fromControl, !run.liveInsertionFailed else { return }
+                    if let target = run.target {
+                        if !target.apply(transcript, final: false) {
+                            run.liveInsertionFailed = true
+                        }
+                    } else if let windowDestination = run.windowDestination {
+                        if !windowDestination.apply(transcript, final: false) {
+                            run.liveInsertionFailed = true
+                        }
                     }
                 }
             }
             diagnostics.notice("Microphone started")
-            feedback.start(auto: runMode == .auto)
+            history.beginDraft(language: run.detectedLanguage)
+            feedback.start(fromControl: fromControl)
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self, weak run] in
                 guard let self, let run, self.run === run, !run.finishing, !run.receivedAudio else { return }
                 run.acceptingText = false
@@ -427,23 +510,74 @@ final class DictationApp: NSObject, NSApplicationDelegate {
         guard let run, !run.finishing else { return }
         run.finishing = true
         microphone.stop()
-        feedback.stop()
+        if run.acceptingText {
+            history.finishDraft()
+        } else {
+            history.clearDraft()
+        }
+        feedback.stop(finishing: run.acceptingText)
         diagnostics.notice("Microphone stopped")
         refresh()
-        recognition.end(run.id) { [weak self, weak run] transcript in
+        recognition.end(run.id, discard: !run.acceptingText) { [weak self, weak run] transcript in
             guard let self, let run, self.run === run else { return }
-            if run.acceptingText, let transcript {
-                if !run.target.apply(transcript, final: true) {
-                    self.reportProblem("نوشتن در این فیلد ممکن نشد.")
-                } else if transcript.liveText.isEmpty && run.receivedAudio {
-                    self.reportProblem("گفتاری تشخیص داده نشد.")
-                } else if !transcript.liveText.isEmpty {
-                    diagnostics.notice("Final transcript delivered to focused field")
+            let delay = max(run.target?.finalUpdateDelay ?? 0, run.windowDestination?.finalUpdateDelay ?? 0)
+            if delay > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak run] in
+                    guard let self, let run else { return }
+                    self.finish(run, transcript: transcript)
+                }
+            } else {
+                self.finish(run, transcript: transcript)
+            }
+        }
+    }
+
+    private func finish(_ run: DictationRun, transcript: Transcript?) {
+        guard self.run === run else { return }
+        self.run = nil
+        feedback.complete()
+        history.clearDraft()
+        if run.acceptingText, let transcript {
+            let text = transcript.liveText
+            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if !run.fromControl {
+                    if let target = run.target {
+                        _ = target.apply(transcript, final: true)
+                    } else {
+                        _ = run.windowDestination?.apply(transcript, final: true)
+                    }
+                }
+                if run.receivedAudio { reportProblem("گفتاری تشخیص داده نشد.") }
+            } else {
+                history.add(id: run.id, text: text, language: run.detectedLanguage)
+                diagnostics.notice("Final transcript added to dictation history")
+                if let target = run.target {
+                    if target.apply(transcript, final: true) {
+                        diagnostics.notice("Final transcript delivered to the focused editor")
+                    } else if target.hasInsertedText != true,
+                              let windowDestination = run.windowDestination, windowDestination.insert(text) {
+                        diagnostics.notice("Final paste sent to the original focused window")
+                    } else {
+                        reportProblem("نوشتن در این فیلد ممکن نشد. متن در تاریخچه ذخیره شد.")
+                    }
+                } else if let windowDestination = run.windowDestination {
+                    if windowDestination.apply(transcript, final: true) {
+                        diagnostics.notice("Final transcript delivered through the fallback window editor")
+                    } else {
+                        reportProblem("نوشتن در این فیلد ممکن نشد. متن در تاریخچه ذخیره شد.")
+                    }
+                } else if let target = TextTarget.focused(in: run.destinationPID) {
+                    if target.apply(transcript, final: true) {
+                        diagnostics.notice("Final transcript delivered to the focused editor")
+                    } else {
+                        reportProblem("نوشتن در این فیلد ممکن نشد. متن در تاریخچه ذخیره شد.")
+                    }
+                } else {
+                    diagnostics.notice("No focused editor available for the final transcript")
                 }
             }
-            self.run = nil
-            self.refresh()
         }
+        refresh()
     }
 }
 
@@ -477,7 +611,7 @@ if arguments.count == 4, arguments[1] == "--self-test", let language = SpeechLan
 } else {
     let app = NSApplication.shared
     let delegate = DictationApp()
-    app.setActivationPolicy(.accessory)
+    app.setActivationPolicy(.regular)
     app.delegate = delegate
     app.run()
 }

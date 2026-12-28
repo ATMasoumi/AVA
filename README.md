@@ -7,7 +7,7 @@
 
 <img src="Resources/AVA-Icon.png" width="120" alt="AVA app icon">
 
-**AVA** is a small menu-bar dictation app for macOS. Focus any text field, **hold Fn**, speak in
+**AVA** is a small dictation app for macOS. Focus any text field, **hold Fn**, speak in
 Persian or English, and release Fn. AVA detects the spoken language automatically, transcribes
 your speech with TinyASR, and types the text where your cursor is.
 
@@ -23,8 +23,8 @@ your Mac, and AVA makes no network requests.
 - **Automatic Persian/English detection** using TinyLID. Manual `فارسی` / `English` override is
   available from the menu bar.
 - **Hold Fn to dictate** in almost any app with a focused text field.
-- **Live feedback**: a floating waveform panel shows listening state, the detected language and
-  mic level; short sounds mark start and stop.
+- **Click to dictate** from the control above the Dock. A live waveform responds to your voice.
+- **Dictation history** keeps completed transcripts on your Mac for reviewing and copying.
 - **Fully offline and private**: speech recognition, language detection and text insertion all
   happen locally. No telemetry, no accounts, no network.
 - **Universal macOS app**: Apple Silicon and Intel (`arm64` + `x86_64`), macOS 14 (Sonoma) or
@@ -37,7 +37,7 @@ your Mac, and AVA makes no network requests.
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest).
 2. Open the DMG, drag **AVA** to **Applications**, and launch it from there.
 3. On first launch, grant the three permissions AVA asks for:
-   - **Microphone** — to hear your voice while Fn is held.
+   - **Microphone** — to record your dictation.
    - **Accessibility** — to type the transcript into the focused text field.
    - **Input Monitoring** — to receive the Fn key.
 4. Click the AVA mic icon in the menu bar. Any permission that is still missing appears there
@@ -57,10 +57,13 @@ your Mac, and AVA makes no network requests.
 ## Usage
 
 1. Click into any editable text field in any app.
-2. **Hold Fn** and start speaking. After about a second AVA shows «تشخیص زبان…», decides between
-   Persian and English, then switches to «زبان: فارسی» or «زبان: English» while the waveform
-   reacts to your voice.
+2. **Hold Fn** and start speaking. The waveform reacts to your voice as AVA detects the language.
 3. Release Fn. AVA finishes the transcript and inserts the final text at the cursor.
+
+To start dictation with a click, hover over the control above the Dock and click the microphone.
+Select the checkmark to finish or × to discard the recording. A finished transcript appears
+in **Dictation History** and is inserted into the original text field if it is still focused.
+With either control, you can dictate without a text field and watch the transcript in the history window.
 
 Details:
 
@@ -68,7 +71,7 @@ Details:
   the AVA menu-bar menu. «تشخیص خودکار زبان» switches back to automatic.
 - If you release Fn before a confident decision, AVA chooses the most likely language from the
   whole recording and transcribes it.
-- Switching apps or clicking elsewhere cancels the current dictation instead of typing into the
+- Switching apps or clicking elsewhere ends Fn dictation to avoid typing into the
   wrong place.
 - The menu-bar menu also reports the current status and offers direct links to the
   Microphone, Accessibility and Input Monitoring panes in System Settings.
@@ -167,17 +170,18 @@ bundle keeps the GPL corresponding source at `Contents/Resources/Source.tar.gz`.
 │   ├── Recognition.swift    TinyASR + TinyLID wrappers, microphone, PCM conversion
 │   ├── TextTarget.swift     Accessibility-based insertion into the focused field
 │   ├── FnHID.swift          HID fallback for Fn events
-│   ├── ListeningFeedback.swift  Floating waveform panel and sounds
+│   ├── ListeningFeedback.swift  Floating dictation control, waveform and sounds
+│   ├── DictationHistory.swift   Local transcript history and window
 │   └── Bridge.h             Bridging header for tinyasr.h / tinylid.h
 ├── upstream/                Vendored TinyASR + TinyLID Rust/C library (see upstream/UPSTREAM.md)
 ├── scripts/
 │   ├── download-models.sh   Fetch + verify model files
 │   ├── build.sh             Build AVA.app and embed Source.tar.gz
 │   ├── package-dmg.sh       Build AVA.app and create a DMG
-│   └── draw-icon.swift      Regenerates Resources/AVA-Icon.png
+│   └── draw-icon.swift      Renders the original microphone icon
 ├── Resources/               AppIcon.icns, AVA-Icon.png; downloaded models land here
 ├── docs/                    Bilingual DMG guide
-├── Info.plist               Bundle metadata (LSUIElement menu-bar app)
+├── Info.plist               Bundle metadata
 ├── CHANGELOG.md
 └── LICENSE                  GPL-3.0
 ```
@@ -205,7 +209,7 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 
 ## فارسی
 
-**AVA** یک برنامهٔ سبک دیکته در نوار بالای macOS است. داخل هر فیلد متنی **Fn را نگه دارید**،
+**AVA** یک برنامهٔ سبک دیکته برای macOS است. داخل هر فیلد متنی **Fn را نگه دارید**،
 به فارسی یا English صحبت کنید و رها کنید؛ AVA خودش زبان را تشخیص می‌دهد، با TinyASR متن را
 می‌نویسد و همان‌جا در محل مکان‌نما تایپ می‌کند. همه‌چیز **کاملاً آفلاین و روی مک شما** انجام
 می‌شود؛ صدا به اینترنت فرستاده نمی‌شود و برنامه هیچ درخواست شبکه‌ای ندارد.
@@ -215,8 +219,8 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 - **تشخیص خودکار فارسی/English** با TinyLID؛ انتخاب دستی فارسی یا English هم از منوی نوار بالا
   در دسترس است.
 - **دیکته با نگه داشتن Fn** در هر برنامه‌ای که فیلد متنی فعال دارد.
-- **بازخورد زنده:** پنل شناور با موج صدا، وضعیت گوش دادن، زبان تشخیص‌داده‌شده و سطح میکروفون؛
-  صدای کوتاه برای شروع و پایان ضبط.
+- **دیکته با کلیک** از کنترل شناور بالای Dock، همراه با موج زندهٔ صدا.
+- **تاریخچهٔ دیکته** برای دیدن و کپی کردن متن‌های تکمیل‌شده روی مک.
 - **آفلاین و خصوصی:** تشخیص گفتار، تشخیص زبان و تایپ همه محلی هستند؛ بدون حساب کاربری،
   تلمتری یا ارسال داده.
 - **برنامهٔ یونیورسال:** Apple Silicon و Intel، روی macOS 14 (Sonoma) یا جدیدتر.
@@ -228,7 +232,7 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) دانلود کنید.
 ۲. دی‌ام‌جی را باز کنید، **AVA** را به پوشهٔ **Applications** بکشید و از همان‌جا اجرا کنید.
 ۳. بار اول این سه دسترسی را فعال کنید:
-   - **Microphone** برای شنیدن صدا هنگام نگه داشتن Fn
+   - **Microphone** برای ضبط دیکته
    - **Accessibility** برای تایپ متن در فیلد فعال
    - **Input Monitoring** برای دریافت کلید Fn
 ۴. روی آیکون میکروفون AVA در نوار بالا کلیک کنید؛ هر دسترسی که هنوز داده نشده باشد همان‌جا
@@ -245,16 +249,19 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 ### استفاده
 
 ۱. داخل هر فیلد متنی در هر برنامه‌ای کلیک کنید.
-۲. **Fn را نگه دارید** و صحبت کنید. حدود یک ثانیه بعد پنل «تشخیص زبان…» را نشان می‌دهد و بین
-   فارسی و English تصمیم می‌گیرد؛ سپس برچسب به «زبان: فارسی» یا «زبان: English» تغییر می‌کند و
-   موج صدا با صدای شما حرکت می‌کند.
+۲. **Fn را نگه دارید** و صحبت کنید. هنگام تشخیص زبان، موج صدا با صدای شما حرکت می‌کند.
 ۳. Fn را رها کنید تا متن نهایی تکمیل و در محل مکان‌نما درج شود.
+
+برای ضبط با کلیک، نشانگر را روی کنترل بالای Dock ببرید و روی میکروفون کلیک کنید. علامت ✓ ضبط
+را تمام می‌کند و × آن را لغو می‌کند. متن نهایی در تاریخچه ظاهر می‌شود و اگر فیلد اولیه هنوز
+فعال باشد، همان‌جا هم درج می‌شود. در هر دو روش، بدون فیلد متن هم می‌توانید دیکته کنید و متن را
+هنگام تشخیص در پنجرهٔ تاریخچه ببینید.
 
 - تشخیص خودکار پیش‌فرض است. برای انتخاب دستی زبان، از منوی نوار بالا «فارسی» یا «English» را
   انتخاب کنید؛ «تشخیص خودکار زبان» دوباره به حالت خودکار برمی‌گردد.
 - اگر پیش از تصمیم مطمئن، Fn را رها کنید، AVA بر اساس کل صدای ضبط‌شده زبان محتمل‌تر را انتخاب
   می‌کند.
-- با عوض کردن برنامه یا کلیک روی جای دیگر، دیکتهٔ جاری لغو می‌شود تا متن در جای اشتباه تایپ
+- با عوض کردن برنامه یا کلیک روی جای دیگر، دیکتهٔ Fn متوقف می‌شود تا متن در جای اشتباه تایپ
   نشود.
 
 ### ساخت از سورس

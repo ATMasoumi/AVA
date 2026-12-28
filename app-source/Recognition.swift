@@ -60,6 +60,7 @@ struct Transcript {
 
     private var committed = [Word]()
     private var partial = [Word]()
+    private var beforeFinalFormatting: String?
 
     mutating func receive(_ json: UnsafePointer<CChar>?) {
         guard let json,
@@ -71,6 +72,7 @@ struct Transcript {
                 committed += event.words ?? []
                 partial = []
             case "replace":
+                beforeFinalFormatting = render(committed + partial)
                 committed = event.words ?? []
                 partial = []
             case "partial":
@@ -92,8 +94,9 @@ struct Transcript {
         return result
     }
 
-    var stableText: String { render(committed) }
     var liveText: String { render(committed + partial) }
+    var committedText: String { render(committed) }
+    var unformattedFinalText: String { beforeFinalFormatting ?? liveText }
 }
 
 final class ModelStore {
@@ -411,19 +414,19 @@ final class RecognitionWorker {
         }
     }
 
-    func end(_ id: UUID, update: @escaping (Transcript?) -> Void) {
+    func end(_ id: UUID, discard: Bool, update: @escaping (Transcript?) -> Void) {
         queue.async {
             guard self.currentID == id else {
                 DispatchQueue.main.async { update(nil) }
                 return
             }
-            if self.session == nil, self.mode == .auto {
+            if !discard, self.session == nil, self.mode == .auto {
                 // Time is up: pick the most likely language even with little evidence.
                 let detected = self.languageDetector()?.detect(self.buffered)?.language ?? .persian
                 self.adopt(detected, liveUpdate: nil)
             }
             var transcript: Transcript?
-            if let session = self.session {
+            if !discard, let session = self.session {
                 if !self.pending.isEmpty { _ = session.push(self.pending) }
                 transcript = session.finish()
             }
