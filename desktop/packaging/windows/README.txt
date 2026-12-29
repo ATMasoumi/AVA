@@ -1,4 +1,4 @@
-AVA 1.4.0 — Offline Persian & English Dictation for Windows
+AVA 1.4.1 — Offline Persian & English Dictation for Windows
 ===========================================================
 
 Run
@@ -15,12 +15,13 @@ Usage
 * Click into any text field, HOLD F8, speak Persian or English, then release F8.
   The finished text is pasted at your cursor. With F8 and live typing enabled
   (default), committed sentences are typed while you speak.
-* Or click "شروع دیکته" on the floating control. Click "پایان" to insert the
-  text, or "لغو" to discard it. AVA remembers the editor window you were in and
-  gives focus back before pasting.
+* Or use the compact floating pill at the bottom centre of the screen: hover
+  the small dash until it becomes a microphone button and click it. While
+  recording, click x to discard or the checkmark to finish and insert the text.
+  AVA remembers the editor window you were in and gives focus back before
+  pasting. Right-click the pill to open history.
 * Right-click the tray icon for history, start/stop, language, live typing and
-  quit. Left-click it to open history. The floating control also has a
-  "تاریخچه" button.
+  quit. Left-click it to open history.
 * Settings -> choose automatic Persian/English detection or force a language,
   choose the hold hotkey (F8 or Ctrl+Alt+Space / Ctrl+Shift+Space / Ctrl+Alt+D),
   enable/disable live typing, and restore the previous clipboard text after a
@@ -46,6 +47,7 @@ Requirements
 -----
 فایل zip را کامل استخراج کنید و `AVA.exe` را اجرا کنید؛ پوشهٔ `resources` باید
 کنار `AVA.exe` بماند. داخل هر فیلد متنی کلید F8 را نگه دارید، صحبت کنید و رها
-کنید؛ یا از کنترل شناور پایین صفحه استفاده کنید. اگر SmartScreen هشدار داد،
+کنید؛ یا نشانگر را روی خط کوتاه شناور در پایین وسط صفحه ببرید تا دکمهٔ میکروفون
+شود و کلیک کنید (× لغو، ✓ پایان و درج). اگر SmartScreen هشدار داد،
 «More info» و سپس «Run anyway» را بزنید. تنظیمات و تاریخچه در
 `%APPDATA%\AVA` ذخیره می‌شوند و برنامه هیچ ارتباط شبکه‌ای ندارد.

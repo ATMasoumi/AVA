@@ -13,7 +13,7 @@ use crate::platform::FocusTracker;
 
 /// How long the clipboard must stay owned after Ctrl+V. X11/Wayland apps read
 /// clipboard contents asynchronously, so we cannot restore earlier.
-const CLIPBOARD_GRACE: Duration = Duration::from_millis(420);
+const CLIPBOARD_GRACE: Duration = Duration::from_millis(600);
 /// Time for the user to release the remaining modifiers of a hold-hotkey.
 const MODIFIER_GRACE: Duration = Duration::from_millis(90);
 
@@ -110,7 +110,13 @@ impl InputWorker {
 
     fn focus_ready(&self, target: Option<u64>, allow_blind: bool) -> bool {
         match target {
-            Some(handle) => self.focus.restore(Some(handle)),
+            // Hotkey and tray dictation never take focus away from the editor.
+            // Even if the window manager refuses an explicit refocus (or there
+            // is no usable window handle), synthetic input into whatever is
+            // focused is still the right thing to try. Click dictation sets
+            // `allow_blind = false` unless the platform can paste into the
+            // focused editor without a window handle.
+            Some(handle) => self.focus.restore(Some(handle)) || allow_blind,
             None => allow_blind,
         }
     }

@@ -26,8 +26,9 @@ leaves your computer, and AVA makes no network requests.
 - **Hold to dictate** in almost any app with a focused text field: **Fn** on macOS,
   **F8** on Linux and Windows (or choose Ctrl+Alt+Space, Ctrl+Shift+Space or Ctrl+Alt+D as a
   hold chord).
-- **Click to dictate** from the floating control at the bottom of the screen, with a live
-  waveform, a finish button and a cancel button.
+- **Click to dictate** from the same compact floating pill as macOS, pinned to the bottom
+  centre of the screen: a small dash that expands into a microphone button on hover, then
+  shows cancel, a live waveform and finish while recording. Right-click the pill for history.
 - **Dictation history** stored locally, with one-click copy, language badges and transcript
   previews.
 - **Live typing** (default on Linux/Windows with F8): committed sentences are typed into the
@@ -70,14 +71,14 @@ leaves your computer, and AVA makes no network requests.
 
 ### Linux
 
-1. Download **`AVA-1.4.0-linux-x86_64.tar.gz`** (or `aarch64`) from
+1. Download **`AVA-1.4.1-linux-x86_64.tar.gz`** (or `aarch64`) from
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) or the artifacts of the latest
    **Desktop (Linux & Windows)** workflow run.
 2. Extract and run the installer:
 
    ```bash
-   tar -xzf AVA-1.4.0-linux-x86_64.tar.gz
-   cd AVA-1.4.0-linux-x86_64
+   tar -xzf AVA-1.4.1-linux-x86_64.tar.gz
+   cd AVA-1.4.1-linux-x86_64
    ./install.sh
    ```
 
@@ -95,7 +96,7 @@ PipeWire, PulseAudio or ALSA input device. No GTK, AppIndicator or Python runtim
 
 ### Windows
 
-1. Download **`AVA-1.4.0-windows-x64.zip`** from
+1. Download **`AVA-1.4.1-windows-x64.zip`** from
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) or the latest
    **Desktop (Linux & Windows)** workflow artifacts.
 2. Extract the **whole** zip to a folder, for example `C:\Tools\AVA`.
@@ -115,11 +116,12 @@ PipeWire, PulseAudio or ALSA input device. No GTK, AppIndicator or Python runtim
    voice as AVA detects the language.
 3. Release the key. AVA finishes the transcript and inserts the final text at the cursor.
 
-To dictate with a click, press **«شروع دیکته»** (macOS: the microphone button) on the floating
-control at the bottom of the screen. **«پایان»** finishes the recording and **«لغو»** discards it.
-A finished transcript appears in **Dictation History** and is inserted into the original text
-field if it is still focused. With either control you can dictate without a text field and read
-the live transcript in the history window.
+To dictate with a click, hover the small floating dash at the bottom centre of the screen; it
+expands into a microphone button just like the macOS control. Click it to start, click **×** to
+discard or **✓** to finish and insert. A finished transcript appears in **Dictation History** and
+is inserted into the original text field if it is still focused. With either control you can
+dictate without a text field and read the live transcript in the history window. Right-click the
+floating pill to open **Dictation History**.
 
 Details:
 
@@ -128,9 +130,10 @@ Details:
   back to automatic.
 - If you release the key before a confident decision, AVA chooses the most likely language from
   the whole recording and transcribes it.
-- On Linux and Windows, clicking the floating control temporarily takes focus. AVA remembers the
-  editor window that was active before the click and returns focus to it before typing or
-  pasting. Under X11 this also works for click dictation; under Wayland see
+- **Focus while dictating:** on X11 the floating pill is a non-activating override-redirect
+  window, so clicking it does not take keyboard focus from your editor; the pill stays above the
+  panel at the bottom of the usable work area. On Windows the pill temporarily takes focus; AVA
+  remembers the editor window and returns focus before pasting. Under Wayland see
   [Linux session notes](#linux-and-wayland-notes).
 - **Microphone check:** if no audio arrives within 3 seconds, AVA stops and tells you that no
   microphone audio was received instead of hanging in a listening state.
@@ -146,8 +149,8 @@ Details:
 
 ### Linux and Wayland notes
 
-- **X11:** everything works, including global hold hotkeys, returning focus from the floating
-  control, live typing and clipboard paste.
+- **X11:** everything works, including global hold hotkeys, the compact pill pinned above the
+  panel, click dictation that keeps focus in the editor, live typing and clipboard paste.
 - **Wayland:** compositors do not allow ordinary applications to grab global hotkeys or to
   read/restore the active window. AVA detects a Wayland session and shows a notice in place of
   pretending F8 is active; the floating control and history window still work. For click
@@ -209,7 +212,7 @@ cd AVA
 ARCHS=arm64 ./scripts/build.sh               # faster: build only this Mac's architecture
 ./scripts/build.sh                           # output: build/AVA.app (universal)
 open build/AVA.app
-./scripts/package-dmg.sh                     # output: dist/AVA-1.4.dmg
+./scripts/package-dmg.sh                     # output: dist/AVA-1.4.1.dmg
 ```
 
 macOS ties Accessibility, Input Monitoring and Microphone grants to the app's code signature.
@@ -229,7 +232,7 @@ Requirements: Rust (edition 2024, tested with 1.101), a C compiler, `pkg-config`
 sudo apt-get install -y build-essential pkg-config libasound2-dev libxkbcommon-dev
 rustup toolchain install 1.101.0 --profile minimal
 ./scripts/download-models.sh
-./scripts/build-linux.sh                     # output: dist/AVA-1.4.0-linux-<arch>.tar.gz
+./scripts/build-linux.sh                     # output: dist/AVA-1.4.1-linux-<arch>.tar.gz
 
 # Optional cross/native target selection:
 TARGET=aarch64-unknown-linux-gnu ARCH_LABEL=aarch64 ./scripts/build-linux.sh
@@ -249,7 +252,7 @@ already in `Resources\`.
 
 ```powershell
 .\scripts\download-models.sh              # from Git Bash, or copy the four files into Resources\
-.\scripts\build-windows.ps1               # output: dist\AVA-1.4.0-windows-x64.zip
+.\scripts\build-windows.ps1               # output: dist\AVA-1.4.1-windows-x64.zip
 .\scripts\build-windows.ps1 -Target x86_64-pc-windows-gnu -Arch x64   # cross with MinGW-w64
 ```
 
@@ -384,7 +387,9 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
   بخش تنظیمات در دسترس است.
 - **دیکته با نگه داشتن کلید:** در مک **Fn**، در لینوکس و ویندوز **F8** (یا ترکیب‌های
   Ctrl+Alt+Space، Ctrl+Shift+Space و Ctrl+Alt+D).
-- **دیکته با کلیک** از کنترل شناور پایین صفحه، همراه با موج زندهٔ صدا، دکمهٔ «پایان» و «لغو».
+- **دیکته با کلیک** از همان دکمهٔ شناور جمع‌وجور مک، در پایین وسط صفحه: یک خط کوتاه که با بردن
+  نشانگر روی آن به دکمهٔ میکروفون تبدیل می‌شود و هنگام ضبط، دکمهٔ لغو (×)، موج زندهٔ صدا و
+  دکمهٔ پایان (✓) را نشان می‌دهد. راست‌کلیک روی آن تاریخچه را باز می‌کند.
 - **تاریخچهٔ دیکته** روی همان دستگاه، با کپی یک‌کلیکی، برچسب زبان و نمایش زندهٔ متن.
 - **تایپ زنده** (پیش‌فرض در لینوکس/ویندوز با F8): جمله‌های قطعی‌شده همان‌طور که صحبت می‌کنید در
   فیلد فعال تایپ می‌شوند و در پایان، ادامه و اصلاحات متن نهایی چسبانده می‌شود.
@@ -415,14 +420,14 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 
 **لینوکس**
 
-۱. فایل **`AVA-1.4.0-linux-x86_64.tar.gz`** (یا `aarch64`) را از
+۱. فایل **`AVA-1.4.1-linux-x86_64.tar.gz`** (یا `aarch64`) را از
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) یا خروجی‌های آخرین اجرای
    **Desktop (Linux & Windows)** در بخش Actions دانلود کنید.
 ۲. فایل را استخراج کنید و نصب‌کننده را اجرا کنید:
 
    ```bash
-   tar -xzf AVA-1.4.0-linux-x86_64.tar.gz
-   cd AVA-1.4.0-linux-x86_64
+   tar -xzf AVA-1.4.1-linux-x86_64.tar.gz
+   cd AVA-1.4.1-linux-x86_64
    ./install.sh
    ```
 
@@ -440,7 +445,7 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 
 **ویندوز**
 
-۱. فایل **`AVA-1.4.0-windows-x64.zip`** را از
+۱. فایل **`AVA-1.4.1-windows-x64.zip`** را از
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) یا خروجی Actions دانلود کنید.
 ۲. کل فایل zip را در یک پوشه (مثلاً `C:\Tools\AVA`) استخراج کنید.
 ۳. **`AVA.exe`** را اجرا کنید و پوشهٔ `resources` را کنار آن نگه دارید.
@@ -458,18 +463,21 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
    صدای شما حرکت می‌کند.
 ۳. کلید را رها کنید تا متن نهایی تکمیل و در محل مکان‌نما درج شود.
 
-برای ضبط با کلیک، روی کنترل شناور پایین صفحه **«شروع دیکته»** را بزنید (در مک: دکمهٔ میکروفون).
-**«پایان»** ضبط را تمام می‌کند و **«لغو»** آن را دور می‌ریزد. متن نهایی در **تاریخچهٔ دیکته**
-ظاهر می‌شود و اگر فیلد اولیه هنوز فعال باشد همان‌جا درج می‌شود. در هر دو روش، بدون فیلد متن هم
-می‌توانید دیکته کنید و متن را زنده در پنجرهٔ تاریخچه ببینید.
+برای ضبط با کلیک، نشانگر را روی خط کوتاه شناور در پایین وسط صفحه ببرید تا به دکمهٔ میکروفون
+تبدیل شود و روی آن کلیک کنید (همان رفتار کنترل مک). هنگام ضبط **×** ضبط را لغو می‌کند و **✓**
+آن را تمام و متن را درج می‌کند. متن نهایی در **تاریخچهٔ دیکته** ظاهر می‌شود و اگر فیلد اولیه
+هنوز فعال باشد همان‌جا درج می‌شود. در هر دو روش، بدون فیلد متن هم می‌توانید دیکته کنید و متن را
+زنده در پنجرهٔ تاریخچه ببینید. راست‌کلیک روی دکمهٔ شناور پنجرهٔ **تاریخچهٔ دیکته** را باز می‌کند.
 
 - **تشخیص خودکار** پیش‌فرض است. برای انتخاب دستی زبان، از منوی tray/نوار بالا یا بخش
   **تنظیمات** پنجرهٔ تاریخچه «فارسی» یا «English» را انتخاب کنید؛ «تشخیص خودکار زبان» دوباره به
   حالت خودکار برمی‌گردد.
 - اگر کلید را پیش از تصمیم مطمئن رها کنید، AVA بر اساس کل صدای ضبط‌شده زبان محتمل‌تر را انتخاب
   می‌کند.
-- در لینوکس و ویندوز، کلیک روی کنترل شناور تمرکز را موقتاً می‌گیرد؛ AVA پنجرهٔ ویرایشگر قبلی را
-  به خاطر می‌سپارد و پیش از تایپ یا چسباندن، تمرکز را به آن برمی‌گرداند.
+- **تمرکز هنگام دیکته:** در X11 دکمهٔ شناور یک پنجرهٔ غیرفعال‌کننده (override-redirect) است؛
+  کلیک روی آن تمرکز را از ویرایشگر نمی‌گیرد و دکمه بالای Panel در پایین محدودهٔ کاری می‌ماند. در
+  ویندوز دکمه شناور موقتاً تمرکز را می‌گیرد؛ AVA پنجرهٔ ویرایشگر را به خاطر می‌سپارد و پیش از
+  چسباندن، تمرکز را به آن برمی‌گرداند. برای Wayland بخش «نکته‌های لینوکس و Wayland» را ببینید.
 - اگر تا ۳ ثانیه صدایی از میکروفون نرسد، AVA ضبط را متوقف می‌کند و پیام می‌دهد؛ در حالت شنیدن
   گیر نمی‌کند.
 - متن نهایی با Ctrl+V درج می‌شود. به‌طور پیش‌فرض AVA متن سادهٔ قبلی کلیپ‌بورد را پس از چسباندن
@@ -482,8 +490,8 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 
 ### نکته‌های لینوکس و Wayland
 
-- **X11:** همهٔ امکانات کار می‌کند: کلید نگه‌داشتنی سراسری، بازگرداندن تمرکز پس از کنترل شناور،
-  تایپ زنده و چسباندن از کلیپ‌بورد.
+- **X11:** همهٔ امکانات کار می‌کند: کلید نگه‌داشتنی سراسری، دکمهٔ شناور جمع‌وجور بالای Panel،
+  دیکتهٔ کلیکی بدون گرفتن تمرکز از ویرایشگر، تایپ زنده و چسباندن از کلیپ‌بورد.
 - **Wayland:** محیط‌های Wayland اجازه نمی‌دهند برنامه‌های معمولی کلید سراسری بگیرند یا پنجرهٔ فعال
   را بخوانند/تغییر دهند. AVA نشست Wayland را تشخیص می‌دهد و به‌جای نشان‌دادن F8 به‌عنوان کلید فعال،
   پیام راهنما نشان می‌دهد؛ کنترل شناور و پنجرهٔ تاریخچه همچنان کار می‌کنند. در دیکتهٔ کلیکی، متن
@@ -515,7 +523,7 @@ cd AVA
 open build/AVA.app
 
 ARCHS=arm64 ./scripts/build.sh               # ساخت سریع‌تر فقط برای معماری همین مک
-./scripts/package-dmg.sh                     # ساخت dist/AVA-1.4.dmg
+./scripts/package-dmg.sh                     # ساخت dist/AVA-1.4.1.dmg
 ```
 
 خروجی ساخت، سورس کامل را برای رعایت GPL در `Contents/Resources/Source.tar.gz` قرار می‌دهد.
@@ -528,7 +536,7 @@ ARCHS=arm64 ./scripts/build.sh               # ساخت سریع‌تر فقط �
 sudo apt-get install -y build-essential pkg-config libasound2-dev libxkbcommon-dev
 rustup toolchain install 1.101.0 --profile minimal
 ./scripts/download-models.sh
-./scripts/build-linux.sh                     # خروجی: dist/AVA-1.4.0-linux-<arch>.tar.gz
+./scripts/build-linux.sh                     # خروجی: dist/AVA-1.4.1-linux-<arch>.tar.gz
 ```
 
 **ویندوز**
@@ -536,7 +544,7 @@ rustup toolchain install 1.101.0 --profile minimal
 ```powershell
 # در Git Bash اگر مدل‌ها هنوز در Resources\ نیستند:
 .\scripts\download-models.sh
-.\scripts\build-windows.ps1                  # خروجی: dist\AVA-1.4.0-windows-x64.zip
+.\scripts\build-windows.ps1                  # خروجی: dist\AVA-1.4.1-windows-x64.zip
 ```
 
 **آزمون خودکار و تست‌ها**

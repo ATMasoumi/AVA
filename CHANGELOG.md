@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.1 — 2026-12-29
+
+- Rebuilt the Linux/Windows floating control as a compact, macOS-style pill that sits at the
+  bottom centre of the usable work area (above the Linux panel / Windows taskbar). It is a
+  small dash at rest, expands into a microphone button on hover, and shows cancel (×), live
+  waveform and finish (✓) while recording; finishing shows a spinner and errors appear in a
+  compact message pill. Right-clicking the pill opens history.
+- X11: the floating pill is now an override-redirect, non-activating window pinned above
+  panels, so clicking it never takes keyboard focus from the editor; click dictation inserts
+  directly. It is re-raised periodically so other windows do not cover it.
+- Fixed insertion failures on X11 desktops: hotkey, tray and X11 click dictation fall back to
+  typing into the currently focused editor when the window manager refuses an explicit
+  refocus or does not provide a usable window handle; `_NET_ACTIVE_WINDOW` now uses the correct
+  application source indication and focus tracking falls back to `XGetInputFocus`.
+- Increased the clipboard grace period to 600 ms so slower X11 apps finish reading the pasted
+  text before the previous clipboard is restored.
+- macOS: rebuilt the DMG as version 1.4.1 (same Swift menu-bar app, refreshed source archive
+  and version metadata).
+
 ## 1.4.0 (desktop) — 2026-12-29
 
 - Added native Linux and Windows versions in `desktop/`, a Rust/Iced app that reuses the

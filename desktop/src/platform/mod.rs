@@ -43,6 +43,20 @@ pub use other::FocusTracker;
 /// Moves the floating control to the bottom centre of the usable work area
 /// (above the Windows taskbar or Linux panel). Returns whether the window was
 /// moved; Wayland intentionally has no way to position a toplevel window.
+/// Whether the floating control can be clicked without the platform moving
+/// keyboard focus away from the editor. X11 uses an override-redirect window;
+/// Windows and Wayland use a normal window that does take focus.
+pub fn control_is_nonactivating() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        !is_wayland_session() && std::env::var_os("DISPLAY").is_some()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
 pub fn place_control_window(handle: RawWindowHandle) -> bool {
     #[cfg(target_os = "windows")]
     {

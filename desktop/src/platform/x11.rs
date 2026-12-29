@@ -9,7 +9,8 @@ use std::time::Duration;
 use raw_window_handle::RawWindowHandle;
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
-    Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask, Window,
+    Atom, AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask, StackMode,
+    Window,
 };
 
 #[derive(Clone)]
@@ -111,7 +112,8 @@ impl FocusTracker {
             sequence: 0,
             window: target,
             type_: active_atom,
-            data: [2u32, 0, 0, 0, 0].into(),
+            // Source indication 1 = application, timestamp CurrentTime.
+            data: [1u32, 0, 0, 0, 0].into(),
         };
         let sent = connection
             .send_event(
@@ -126,13 +128,6 @@ impl FocusTracker {
             thread::sleep(Duration::from_millis(70));
         }
         sent
-    }
-
-    /// Under Wayland AVA cannot read or set the focused window, so it attempts
-    /// the paste against whatever currently has focus and leaves the text on
-    /// the clipboard if input simulation is unavailable.
-    pub fn can_blind_paste(&self) -> bool {
-        self.wayland
     }
 }
 
@@ -197,14 +192,18 @@ pub fn place_control(handle: RawWindowHandle) -> bool {
     }
 
     let x = (work_x + (work_w - width) / 2).max(work_x);
-    let y = (work_y + work_h - height - 12).max(work_y);
+    let y = (work_y + work_h - height - 8).max(work_y);
 
-    // Window managers intercept ConfigureRequest for their frames, so this
-    // works both on a bare X server (Xvfb) and on reparenting desktops
-    // (Openbox, Xfwm, KWin, Mutter, ...).
+    // The floating control is an override-redirect window on X11, so this
+    // reaches the X server directly (no window-manager frame or placement
+    // policy), pins it to the bottom edge of the work area and keeps it above
+    // normal windows.
     let cookie = connection.configure_window(
         window_id,
-        &ConfigureWindowAux::new().x(x as i32).y(y as i32),
+        &ConfigureWindowAux::new()
+            .x(x as i32)
+            .y(y as i32)
+            .stack_mode(StackMode::ABOVE),
     );
     let _ = connection.flush();
     // Wait for the X server to process the request before closing this
@@ -253,13 +252,37 @@ fn owned_by_us(connection: &impl Connection, window: Window, pid_atom: Atom) -> 
         .unwrap_or(false)
 }
 
+/// Fallback for window managers that do not publish `_NET_ACTIVE_WINDOW`:
+/// ask the X server which window currently has keyboard focus.
+fn input_focus_window(connection: &impl Connection) -> Option<Window> {
+    let reply = connection.get_input_focus().ok()?.reply().ok()?;
+    // 0 = None, 1 = PointerRoot, anything else is an actual window id.
+    (reply.focus > 1).then_some(reply.focus)
+}
+
+fn focused_window(
+    connection: &impl Connection,
+    root: Window,
+    active_atom: Option<Atom>,
+) -> Option<Window> {
+    active_atom
+        .and_then(|atom| active_window(connection, root, atom))
+        .filter(|window| *window != 0)
+        .or_else(|| input_focus_window(connection))
+}
+
 fn live_external() -> Option<Option<Window>> {
     let (connection, screen) = x11rb::connect(None).ok()?;
     let root = connection.setup().roots[screen].root;
-    let active_atom = intern(&connection, b"_NET_ACTIVE_WINDOW")?;
-    let pid_atom = intern(&connection, b"_NET_WM_PID")?;
-    let window = active_window(&connection, root, active_atom).unwrap_or(0);
-    if window == 0 || owned_by_us(&connection, window, pid_atom) {
+    let active_atom = intern(&connection, b"_NET_ACTIVE_WINDOW");
+    let pid_atom = intern(&connection, b"_NET_WM_PID");
+    let Some(window) = focused_window(&connection, root, active_atom) else {
+        return Some(None);
+    };
+    if pid_atom
+        .map(|atom| owned_by_us(&connection, window, atom))
+        .unwrap_or(false)
+    {
         Some(None)
     } else {
         Some(Some(window))
@@ -271,20 +294,17 @@ fn track(current: Arc<AtomicU64>, last: Arc<AtomicU64>) {
         return;
     };
     let root = connection.setup().roots[screen].root;
-    let Some(active_atom) = intern(&connection, b"_NET_ACTIVE_WINDOW") else {
-        return;
-    };
-    let Some(pid_atom) = intern(&connection, b"_NET_WM_PID") else {
-        return;
-    };
+    let active_atom = intern(&connection, b"_NET_ACTIVE_WINDOW");
+    let pid_atom = intern(&connection, b"_NET_WM_PID");
     loop {
-        if let Some(window) = active_window(&connection, root, active_atom) {
-            if window != 0 && !owned_by_us(&connection, window, pid_atom) {
-                current.store(window as u64, Ordering::Relaxed);
-                last.store(window as u64, Ordering::Relaxed);
-            } else {
-                current.store(0, Ordering::Relaxed);
-            }
+        let window = focused_window(&connection, root, active_atom).unwrap_or(0);
+        let external = window != 0
+            && !pid_atom
+                .map(|atom| owned_by_us(&connection, window, atom))
+                .unwrap_or(false);
+        if external {
+            current.store(window as u64, Ordering::Relaxed);
+            last.store(window as u64, Ordering::Relaxed);
         } else {
             current.store(0, Ordering::Relaxed);
         }

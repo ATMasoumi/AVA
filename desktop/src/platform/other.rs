@@ -25,8 +25,4 @@ impl FocusTracker {
     pub fn restore(&self, target: Option<u64>) -> bool {
         target.is_some()
     }
-
-    pub fn can_blind_paste(&self) -> bool {
-        false
-    }
 }

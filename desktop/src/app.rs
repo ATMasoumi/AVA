@@ -7,10 +7,13 @@ use std::time::{Duration, Instant};
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use iced::theme;
-use iced::widget::{button, column, container, image, row, scrollable, space, text, toggler};
+use iced::widget::canvas::{self, Canvas, Frame, Geometry, Path, Stroke};
+use iced::widget::{
+    button, column, container, image, mouse_area, row, scrollable, space, text, toggler,
+};
 use iced::{
-    Alignment, Border, Color, Element, Fill, Font, Length, Padding, Point, Shadow, Size,
-    Subscription, Task, Theme, window,
+    Alignment, Border, Color, Element, Fill, Font, Length, Padding, Point, Rectangle, Renderer,
+    Shadow, Size, Subscription, Task, Theme, mouse, window,
 };
 use uuid::Uuid;
 
@@ -35,8 +38,6 @@ const DANGER: Color = Color::from_rgb(1.0, 0.36, 0.42);
 const WARN: Color = Color::from_rgb(1.0, 0.78, 0.34);
 const CLEAR: Color = Color::TRANSPARENT;
 
-const CONTROL_WIDTH: f32 = 438.0;
-const CONTROL_HEIGHT: f32 = 104.0;
 const HISTORY_WIDTH: f32 = 760.0;
 const HISTORY_HEIGHT: f32 = 610.0;
 const LIVE_INTERVAL: Duration = Duration::from_millis(320);
@@ -77,6 +78,28 @@ enum Trigger {
     Tray,
 }
 
+/// Visual states of the compact floating control, mirroring the macOS
+/// ListeningFeedback panel: tiny idle dash, hover mic button, recording pill
+/// with cancel/waveform/finish, small finishing pill, and problem message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ControlMode {
+    Idle,
+    Hover,
+    Recording,
+    Finishing,
+    Problem,
+}
+
+fn control_window_size(mode: ControlMode) -> Size {
+    match mode {
+        ControlMode::Idle => Size::new(64.0, 20.0),
+        ControlMode::Hover => Size::new(72.0, 42.0),
+        ControlMode::Recording => Size::new(196.0, 48.0),
+        ControlMode::Finishing => Size::new(72.0, 40.0),
+        ControlMode::Problem => Size::new(360.0, 50.0),
+    }
+}
+
 struct Run {
     id: Uuid,
     trigger: Trigger,
@@ -115,6 +138,7 @@ pub enum Message {
     ControlStart,
     ControlFinish,
     ControlCancel,
+    ControlHover(bool),
     ShowHistory,
     CopyEntry(Uuid),
     RequestClearHistory,
@@ -151,11 +175,15 @@ pub struct App {
     registered_hotkey: Option<HotKey>,
     tray: Option<TrayHandle>,
     window_icon: Option<window::Icon>,
-    /// A freshly mapped X11 window is not managed by the window manager yet,
-    /// so _NET_MOVERESIZE_WINDOW can arrive too early. Retry placement a few
-    /// times over the first ~1.5 s; this also re-asserts topmost on Windows.
+    /// After opening, resizing or changing state the window may not be mapped
+    /// yet; retry placement a few times over the following second. A periodic
+    /// re-placement also keeps the X11 override-redirect panel above windows
+    /// and re-asserts topmost on Windows.
+    control_mode: ControlMode,
+    control_hovered: bool,
     control_placements_left: u8,
     control_place_next: Instant,
+    control_raise_next: Instant,
 }
 
 impl App {
@@ -205,8 +233,11 @@ impl App {
             registered_hotkey: None,
             tray,
             window_icon,
+            control_mode: ControlMode::Idle,
+            control_hovered: false,
             control_placements_left: 0,
             control_place_next: Instant::now(),
+            control_raise_next: Instant::now(),
         };
         app.install_hotkey();
         app.refresh_tray();
@@ -256,12 +287,15 @@ impl App {
             }
             Message::ControlOpened(id) => {
                 self.control_id = Some(id);
-                // The compositor/WM may have placed the floating control over
-                // the taskbar/panel; move it into the usable work area now and
-                // retry via `poll` while the window manager finishes mapping it.
-                self.control_placements_left = 6;
+                self.control_mode = self.desired_control_mode();
+                self.control_placements_left = 8;
                 self.control_place_next = Instant::now();
-                self.place_control(id)
+                self.control_raise_next = Instant::now();
+                Task::batch([
+                    window::resize(id, control_window_size(self.control_mode))
+                        .map(|_: ()| Message::Noop),
+                    self.place_control(id),
+                ])
             }
             Message::WindowClosed(id) => {
                 if Some(id) == self.history_id {
@@ -270,6 +304,7 @@ impl App {
                 if Some(id) == self.control_id {
                     self.control_id = None;
                     self.control_placements_left = 0;
+                    self.control_hovered = false;
                 }
                 Task::none()
             }
@@ -305,6 +340,10 @@ impl App {
             }
             Message::ControlCancel => {
                 self.cancel_dictation();
+                Task::none()
+            }
+            Message::ControlHover(hovered) => {
+                self.control_hovered = hovered;
                 Task::none()
             }
             Message::ShowHistory => self.show_history(),
@@ -365,11 +404,13 @@ impl App {
                 .current_external()
                 .or_else(|| self.focus.last_external()),
         };
-        // On Wayland there is no way to return focus from the floating control
-        // to the editor. Clicking the control therefore leaves the finished
-        // transcript on the clipboard instead of pasting it into AVA itself.
-        // Tray-triggered dictation keeps the editor focused and may type blindly.
-        let allow_blind = self.focus.can_blind_paste() && trigger != Trigger::Control;
+        // Hotkey/tray dictation keeps the editor focused. On X11 the floating
+        // control is an override-redirect window, so clicking it also leaves
+        // focus in the editor and we may type directly even when window
+        // tracking failed. Windows and Wayland controls take focus, so click
+        // dictation there needs a successful explicit focus restore first.
+        let allow_blind =
+            trigger != Trigger::Control || crate::platform::control_is_nonactivating();
         // Live typing is tied to the F8 setting (the only choice that does not
         // keep Ctrl/Alt modifiers held while speaking) and is off for the
         // floating control, whose clicks temporarily take focus.
@@ -538,15 +579,48 @@ impl App {
             self.notice = None;
             self.notice_until = None;
         }
-        if self.control_placements_left > 0
-            && Instant::now() >= self.control_place_next
-            && let Some(id) = self.control_id
-        {
-            self.control_placements_left -= 1;
-            self.control_place_next = Instant::now() + Duration::from_millis(250);
-            return self.place_control(id);
+        self.sync_control_window()
+    }
+
+    fn desired_control_mode(&self) -> ControlMode {
+        if let Some(run) = self.run.as_ref() {
+            if run.finishing || run.inserting {
+                ControlMode::Finishing
+            } else {
+                ControlMode::Recording
+            }
+        } else if self.failure.is_some() {
+            ControlMode::Problem
+        } else if self.control_hovered {
+            ControlMode::Hover
+        } else {
+            ControlMode::Idle
         }
-        Task::none()
+    }
+
+    fn sync_control_window(&mut self) -> Task<Message> {
+        let Some(id) = self.control_id else {
+            return Task::none();
+        };
+        let desired = self.desired_control_mode();
+        let now = Instant::now();
+        let mut task = Task::none();
+        if desired != self.control_mode {
+            self.control_mode = desired;
+            self.control_placements_left = 8;
+            self.control_place_next = now;
+            self.control_raise_next = now + Duration::from_millis(700);
+            task = window::resize(id, control_window_size(desired)).map(|_: ()| Message::Noop);
+        }
+        if self.control_placements_left > 0 && now >= self.control_place_next {
+            self.control_placements_left -= 1;
+            self.control_place_next = Instant::now() + Duration::from_millis(110);
+            task = Task::batch([task, self.place_control(id)]);
+        } else if now >= self.control_raise_next {
+            self.control_raise_next = now + Duration::from_millis(700);
+            task = Task::batch([task, self.place_control(id)]);
+        }
+        task
     }
 
     fn place_control(&self, id: window::Id) -> Task<Message> {
@@ -983,31 +1057,6 @@ impl App {
                 SUCCESS,
             )
         }
-    }
-
-    fn control_hint(&self) -> String {
-        if let Some(run) = self.run.as_ref() {
-            if run.inserting {
-                return "متن در فیلد فعال نوشته می‌شود".to_string();
-            }
-            if run.finishing {
-                return "لحظه‌ای صبر کنید…".to_string();
-            }
-            if let Some(language) = run.detected {
-                return format!("در حال دیکته به {}", language.title());
-            }
-            if self.config.language == LanguageMode::Auto {
-                return "در حال تشخیص زبان…".to_string();
-            }
-            return format!("در حال دیکته به {}", self.config.language.title());
-        }
-        if let Some(failure) = self.failure.as_ref() {
-            return truncate(failure, 46);
-        }
-        if self.hotkey_error.is_some() {
-            return "شروع از منوی tray یا دکمهٔ روبه‌رو".to_string();
-        }
-        format!("یا {} را نگه دارید", self.config.hotkey.label())
     }
 
     // ------------------------------------------------------------------
@@ -1457,109 +1506,49 @@ impl App {
     // ------------------------------------------------------------------
 
     fn control_view(&self) -> Element<'_, Message> {
-        let active = self
-            .run
-            .as_ref()
-            .is_some_and(|run| !run.finishing && !run.inserting);
-
-        let inner: Element<'_, Message> = if active {
-            let hint = self.control_hint();
-            row![
-                button(text("لغو").font(font_regular()).size(14).color(SILVER))
-                    .padding([10, 18])
-                    .on_press(Message::ControlCancel)
-                    .style(raised_button()),
-                column![
-                    text(hint)
-                        .font(font_bold())
-                        .size(14.5)
-                        .color(SILVER)
-                        .width(Fill)
-                        .align_x(text::Alignment::Center),
-                    waveform(self.level, self.pulse, true, DANGER),
-                ]
-                .spacing(6)
-                .width(Fill)
-                .align_x(Alignment::Center),
-                button(text("پایان").font(font_bold()).size(14).color(BG))
-                    .padding([10, 20])
-                    .on_press(Message::ControlFinish)
-                    .style(success_button()),
-            ]
-            .spacing(12)
-            .align_y(Alignment::Center)
-            .into()
-        } else if let Some(run) = self.run.as_ref() {
-            let hint = if run.inserting {
-                "در حال نوشتن متن در فیلد فعال…"
-            } else {
-                "در حال تکمیل متن…"
-            };
-            column![
-                text(hint)
-                    .font(font_bold())
-                    .size(14.5)
+        if self.control_mode == ControlMode::Problem {
+            let message = self
+                .failure
+                .as_deref()
+                .map(|value| truncate(value, 46))
+                .unwrap_or_else(|| "دیکته در دسترس نیست.".to_string());
+            let pill = container(
+                text(message)
+                    .font(font_regular())
+                    .size(13)
                     .color(SILVER)
-                    .width(Fill)
-                    .align_x(text::Alignment::Center),
-                waveform(self.level, self.pulse, false, WARN),
-            ]
-            .spacing(8)
+                    .align_x(text::Alignment::Center)
+                    .width(Fill),
+            )
+            .padding([8, 14])
             .width(Fill)
+            .height(Fill)
             .align_x(Alignment::Center)
-            .into()
-        } else {
-            let hint = self.control_hint();
-            let hint_color = if self.failure.is_some() {
-                DANGER
-            } else {
-                MUTED
-            };
-            row![
-                button(text("شروع دیکته").font(font_bold()).size(14.5).color(BG))
-                    .padding([11, 22])
-                    .on_press(Message::ControlStart)
-                    .style(accent_button()),
-                column![
-                    text("دیکتهٔ آفلاین AVA")
-                        .font(font_bold())
-                        .size(14)
-                        .color(SILVER),
-                    text(hint).font(font_regular()).size(12).color(hint_color),
-                ]
-                .spacing(2)
-                .width(Fill),
-                button(
-                    text("تاریخچه")
-                        .font(font_regular())
-                        .size(12.5)
-                        .color(SILVER)
-                )
-                .padding([8, 13])
-                .on_press(Message::ShowHistory)
-                .style(raised_button()),
-            ]
-            .spacing(12)
             .align_y(Alignment::Center)
-            .into()
-        };
+            .style(floating_panel);
+            return mouse_area(
+                container(pill)
+                    .padding(4)
+                    .width(Fill)
+                    .height(Fill)
+                    .style(transparent_style),
+            )
+            .on_press(Message::ShowHistory)
+            .into();
+        }
 
-        container(
-            container(inner)
-                .padding([14, 18])
-                .width(Fill)
-                .height(Fill)
-                .align_y(Alignment::Center)
-                .style(floating_panel),
-        )
-        .padding(6)
-        .width(Fill)
-        .height(Fill)
-        .style(|_| container::Style {
-            background: Some(CLEAR.into()),
-            ..container::Style::default()
+        let canvas = Canvas::new(PillCanvas {
+            mode: self.control_mode,
+            level: self.level,
+            pulse: self.pulse,
         })
-        .into()
+        .width(Fill)
+        .height(Fill);
+
+        mouse_area(canvas)
+            .on_enter(Message::ControlHover(true))
+            .on_exit(Message::ControlHover(false))
+            .into()
     }
 
     fn view(&self, window_id: window::Id) -> Element<'_, Message> {
@@ -1577,6 +1566,300 @@ impl App {
                 })
                 .into()
         }
+    }
+}
+
+// ----------------------------------------------------------------------
+// Floating pill canvas (macOS ListeningFeedback equivalent)
+// ----------------------------------------------------------------------
+
+const PILL_MARGIN: f32 = 4.0;
+
+fn pill_geometry(size: Size) -> (f32, f32, f32, f32, f32) {
+    let width = (size.width - PILL_MARGIN * 2.0).max(4.0);
+    let height = (size.height - PILL_MARGIN * 2.0).max(4.0);
+    (
+        PILL_MARGIN,
+        PILL_MARGIN,
+        width,
+        height,
+        (height * 0.5).min(11.0),
+    )
+}
+
+fn recording_action(size: Size, position: Point) -> Option<Message> {
+    let (x, y, width, height, _) = pill_geometry(size);
+    let center_y = y + height * 0.5;
+    let cancel = Point::new(x + 22.0, center_y);
+    let finish = Point::new(x + width - 22.0, center_y);
+    let hit_radius = 17.0;
+    if (position.x - cancel.x).hypot(position.y - cancel.y) <= hit_radius {
+        Some(Message::ControlCancel)
+    } else if (position.x - finish.x).hypot(position.y - finish.y) <= hit_radius {
+        Some(Message::ControlFinish)
+    } else {
+        None
+    }
+}
+
+struct PillCanvas {
+    mode: ControlMode,
+    level: f32,
+    pulse: u64,
+}
+
+impl canvas::Program<Message> for PillCanvas {
+    type State = ();
+
+    fn update(
+        &self,
+        _state: &mut Self::State,
+        event: &canvas::Event,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+    ) -> Option<canvas::Action<Message>> {
+        let canvas::Event::Mouse(event) = event else {
+            return None;
+        };
+        let position = cursor.position_in(bounds)?;
+        match event {
+            mouse::Event::ButtonPressed(mouse::Button::Left) => match self.mode {
+                ControlMode::Idle | ControlMode::Hover => {
+                    Some(canvas::Action::publish(Message::ControlStart).and_capture())
+                }
+                ControlMode::Recording => recording_action(bounds.size(), position)
+                    .map(|message| canvas::Action::publish(message).and_capture()),
+                ControlMode::Finishing | ControlMode::Problem => None,
+            },
+            mouse::Event::ButtonPressed(mouse::Button::Right) => {
+                Some(canvas::Action::publish(Message::ShowHistory).and_capture())
+            }
+            _ => None,
+        }
+    }
+
+    fn draw(
+        &self,
+        _state: &Self::State,
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<Geometry> {
+        let mut frame = Frame::new(renderer, bounds.size());
+        draw_pill(&mut frame, self.mode, self.level, self.pulse, bounds.size());
+        vec![frame.into_geometry()]
+    }
+
+    fn mouse_interaction(
+        &self,
+        _state: &Self::State,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+    ) -> mouse::Interaction {
+        let Some(position) = cursor.position_in(bounds) else {
+            return mouse::Interaction::default();
+        };
+        let clickable = match self.mode {
+            ControlMode::Idle | ControlMode::Hover => true,
+            ControlMode::Recording => recording_action(bounds.size(), position).is_some(),
+            ControlMode::Finishing | ControlMode::Problem => false,
+        };
+        if clickable {
+            mouse::Interaction::Pointer
+        } else {
+            mouse::Interaction::default()
+        }
+    }
+}
+
+fn draw_pill(frame: &mut Frame, mode: ControlMode, level: f32, pulse: u64, size: Size) {
+    let (x, y, width, height, radius) = pill_geometry(size);
+    let top_left = Point::new(x, y);
+    let pill_size = Size::new(width, height);
+
+    // Soft drop shadow and the raised -> background gradient of the macOS panel.
+    frame.fill(
+        &Path::rounded_rectangle(
+            Point::new(x - 1.5, y - 0.5),
+            Size::new(width + 3.0, height + 3.0),
+            (radius + 1.5).into(),
+        ),
+        Color::from_rgba(0.0, 0.0, 0.0, 0.26),
+    );
+    let gradient =
+        canvas::gradient::Linear::new(Point::new(x, y), Point::new(x + width, y + height))
+            .add_stop(0.0, mix(RAISED, SURFACE, 0.25))
+            .add_stop(1.0, mix(BG, SURFACE, 0.45));
+    frame.fill(
+        &Path::rounded_rectangle(top_left, pill_size, radius.into()),
+        canvas::Gradient::from(gradient),
+    );
+    frame.stroke(
+        &Path::rounded_rectangle(top_left, pill_size, radius.into()),
+        Stroke::default()
+            .with_width(1.0)
+            .with_color(Color { a: 0.9, ..BORDER }),
+    );
+
+    let center = Point::new(x + width * 0.5, y + height * 0.5);
+    match mode {
+        ControlMode::Idle => {
+            let dash_width = 26.0;
+            let dash_height = 4.0;
+            frame.fill(
+                &Path::rounded_rectangle(
+                    Point::new(center.x - dash_width * 0.5, center.y - dash_height * 0.5),
+                    Size::new(dash_width, dash_height),
+                    2.0.into(),
+                ),
+                Color { a: 0.92, ..SILVER },
+            );
+        }
+        ControlMode::Hover => draw_mic(frame, center),
+        ControlMode::Recording => {
+            let cancel = Point::new(x + 22.0, center.y);
+            let finish = Point::new(x + width - 22.0, center.y);
+            draw_circle_button(frame, cancel, false);
+            draw_cancel_glyph(frame, cancel);
+            draw_circle_button(frame, finish, true);
+            draw_finish_glyph(frame, finish);
+            draw_wave(frame, center, level, pulse);
+        }
+        ControlMode::Finishing => draw_spinner(frame, center, pulse),
+        ControlMode::Problem => {}
+    }
+}
+
+fn draw_circle_button(frame: &mut Frame, center: Point, primary: bool) {
+    let radius = 14.0;
+    let background = if primary { SILVER } else { RAISED };
+    frame.fill(&Path::circle(center, radius), background);
+    if !primary {
+        frame.stroke(
+            &Path::circle(center, radius),
+            Stroke::default()
+                .with_width(1.0)
+                .with_color(Color { a: 0.85, ..BORDER }),
+        );
+    }
+}
+
+fn draw_cancel_glyph(frame: &mut Frame, center: Point) {
+    let arm = 4.1;
+    let stroke = Stroke::default().with_width(2.0).with_color(SILVER);
+    frame.stroke(
+        &Path::line(
+            Point::new(center.x - arm, center.y - arm),
+            Point::new(center.x + arm, center.y + arm),
+        ),
+        stroke,
+    );
+    frame.stroke(
+        &Path::line(
+            Point::new(center.x - arm, center.y + arm),
+            Point::new(center.x + arm, center.y - arm),
+        ),
+        stroke,
+    );
+}
+
+fn draw_finish_glyph(frame: &mut Frame, center: Point) {
+    let path = Path::new(|builder| {
+        builder.move_to(Point::new(center.x - 5.2, center.y + 0.2));
+        builder.line_to(Point::new(center.x - 1.5, center.y + 4.0));
+        builder.line_to(Point::new(center.x + 5.6, center.y - 4.2));
+    });
+    frame.stroke(&path, Stroke::default().with_width(2.2).with_color(BG));
+}
+
+fn draw_mic(frame: &mut Frame, center: Point) {
+    let color = SILVER;
+    // Capsule.
+    frame.fill(
+        &Path::rounded_rectangle(
+            Point::new(center.x - 4.5, center.y - 12.5),
+            Size::new(9.0, 17.5),
+            4.5.into(),
+        ),
+        color,
+    );
+    // Cradle around the capsule.
+    let cradle = Path::new(|builder| {
+        builder.move_to(Point::new(center.x - 8.5, center.y - 4.0));
+        builder.quadratic_curve_to(
+            Point::new(center.x - 8.5, center.y + 8.2),
+            Point::new(center.x, center.y + 8.2),
+        );
+        builder.quadratic_curve_to(
+            Point::new(center.x + 8.5, center.y + 8.2),
+            Point::new(center.x + 8.5, center.y - 4.0),
+        );
+    });
+    let stroke = Stroke::default().with_width(1.8).with_color(color);
+    frame.stroke(&cradle, stroke);
+    frame.stroke(
+        &Path::line(
+            Point::new(center.x, center.y + 8.2),
+            Point::new(center.x, center.y + 12.0),
+        ),
+        stroke,
+    );
+    frame.stroke(
+        &Path::line(
+            Point::new(center.x - 4.6, center.y + 12.0),
+            Point::new(center.x + 4.6, center.y + 12.0),
+        ),
+        stroke,
+    );
+}
+
+fn draw_wave(frame: &mut Frame, center: Point, level: f32, pulse: u64) {
+    let bars = 9;
+    let spacing = 7.0;
+    let bar_width = 2.5;
+    let energy = (0.18 + level * 0.82).clamp(0.0, 1.0);
+    let start = center.x - (bars as f32 - 1.0) * 0.5 * spacing - bar_width * 0.5;
+    for index in 0..bars {
+        let phase = pulse as f32 * 0.26 + index as f32 * 0.85;
+        let idle = 0.24 + 0.13 * (phase * 0.55).sin();
+        let ripple = 0.05 * (phase * 1.7).sin();
+        let voice = energy * 0.55 * (phase * 0.9).sin().abs();
+        let taper = ((index as f32 + 1.0) / (bars as f32 + 1.0) * std::f32::consts::PI).sin();
+        let amount = ((idle + ripple + voice).max(0.12) * (0.45 + 0.55 * taper)).clamp(0.0, 1.0);
+        let bar_height = 4.0 + 20.0 * amount;
+        let alpha = (0.48 + 0.52 * amount).clamp(0.0, 1.0);
+        frame.fill(
+            &Path::rounded_rectangle(
+                Point::new(start + index as f32 * spacing, center.y - bar_height * 0.5),
+                Size::new(bar_width, bar_height),
+                (bar_width * 0.5).into(),
+            ),
+            Color { a: alpha, ..SILVER },
+        );
+    }
+}
+
+fn draw_spinner(frame: &mut Frame, center: Point, pulse: u64) {
+    let dots = 8;
+    let orbit = 7.4;
+    for index in 0..dots {
+        let angle = index as f32 / dots as f32 * std::f32::consts::TAU + pulse as f32 * 0.24;
+        let position = Point::new(
+            center.x + angle.cos() * orbit,
+            center.y + angle.sin() * orbit,
+        );
+        let distance = (index as f32 - pulse as f32 * 0.32).rem_euclid(dots as f32);
+        let brightness = 1.0 - distance / dots as f32;
+        let alpha = (0.18 + 0.82 * brightness).clamp(0.0, 1.0);
+        frame.fill(&Path::circle(position, 1.7), Color { a: alpha, ..SILVER });
+    }
+}
+
+fn transparent_style(_theme: &Theme) -> container::Style {
+    container::Style {
+        background: Some(CLEAR.into()),
+        ..container::Style::default()
     }
 }
 
@@ -1600,14 +1883,13 @@ fn history_settings(icon: Option<window::Icon>) -> window::Settings {
 
 fn control_settings(icon: Option<window::Icon>) -> window::Settings {
     window::Settings {
-        size: Size::new(CONTROL_WIDTH, CONTROL_HEIGHT),
+        size: control_window_size(ControlMode::Idle),
         position: window::Position::SpecificWith(|window_size, monitor_size| {
             let x = ((monitor_size.width - window_size.width) / 2.0).max(0.0);
-            let y = (monitor_size.height - window_size.height - 30.0).max(0.0);
+            let y = (monitor_size.height - window_size.height - 8.0).max(0.0);
             Point::new(x, y)
         }),
-        min_size: Some(Size::new(CONTROL_WIDTH, CONTROL_HEIGHT)),
-        max_size: Some(Size::new(CONTROL_WIDTH, CONTROL_HEIGHT)),
+        min_size: Some(Size::new(48.0, 16.0)),
         resizable: false,
         minimizable: false,
         decorations: false,
@@ -1626,10 +1908,12 @@ fn window_platform(
 ) -> window::settings::PlatformSpecific {
     #[cfg(target_os = "linux")]
     {
-        let _ = floating_control;
         window::settings::PlatformSpecific {
             application_id: application_id.to_string(),
-            override_redirect: false,
+            // The floating control behaves like a non-activating panel: on
+            // X11 an override-redirect window never takes keyboard focus from
+            // the editor, so click dictation can paste straight into it.
+            override_redirect: floating_control,
         }
     }
     #[cfg(target_os = "windows")]
@@ -1801,14 +2085,6 @@ fn rounded_button(
     }
 }
 
-fn accent_button() -> impl Fn(&Theme, button::Status) -> button::Style {
-    rounded_button(ACCENT, BG)
-}
-
-fn success_button() -> impl Fn(&Theme, button::Status) -> button::Style {
-    rounded_button(SUCCESS, BG)
-}
-
 fn danger_button() -> impl Fn(&Theme, button::Status) -> button::Style {
     rounded_button(DANGER, BG)
 }
@@ -1950,12 +2226,12 @@ fn floating_panel(_theme: &Theme) -> container::Style {
         border: Border {
             color: BORDER,
             width: 1.0,
-            radius: 21.0.into(),
+            radius: 19.0.into(),
         },
         shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.45),
-            offset: iced::Vector::new(0.0, 6.0),
-            blur_radius: 18.0,
+            color: Color::from_rgba(0.0, 0.0, 0.0, 0.38),
+            offset: iced::Vector::new(0.0, 2.0),
+            blur_radius: 7.0,
         },
         ..container::Style::default()
     }

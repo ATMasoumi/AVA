@@ -132,10 +132,6 @@ impl FocusTracker {
             GetForegroundWindow() == handle
         }
     }
-
-    pub fn can_blind_paste(&self) -> bool {
-        false
-    }
 }
 
 fn window_class(hwnd: HWND) -> String {

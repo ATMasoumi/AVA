@@ -1,6 +1,6 @@
 [package]
 name = "ava-desktop"
-version = "1.4.0"
+version = "1.4.1"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "AVA — offline Persian & English dictation for Linux and Windows"
@@ -21,6 +21,7 @@ iced = { version = "0.14.0", default-features = false, features = [
     "wayland",
     "advanced-shaping",
     "smol",
+    "canvas",
     "image-without-codecs",
 ] }
 cpal = "0.18.2"

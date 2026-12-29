@@ -4,8 +4,8 @@ AVA — Offline Persian & English Dictation for Linux
 Install
 -------
 1. Extract this archive somewhere, for example:
-     tar -xzf AVA-1.4.0-linux-x86_64.tar.gz
-     cd AVA-1.4.0-linux-x86_64
+     tar -xzf AVA-1.4.1-linux-x86_64.tar.gz
+     cd AVA-1.4.1-linux-x86_64
 2. Run the installer:
      ./install.sh
    This copies AVA to ~/.local/lib/ava and adds a launcher to your applications
@@ -20,11 +20,14 @@ Usage
 * Click into any text field, HOLD F8, speak Persian or English, then release F8.
   The finished text is pasted at your cursor. With F8 and "live typing" enabled
   (default), committed sentences are typed while you speak.
-* Or click "شروع دیکته" on the floating control at the bottom of the screen.
-  Click "پایان" to insert the text, or "لغو" to discard it. Click "تاریخچه" to
-  open the history window.
+* Or use the compact floating pill at the bottom centre of the screen: hover
+  the small dash until it becomes a microphone button and click it. While
+  recording, click x to discard or the checkmark to finish and insert the text.
+  Right-click the pill to open history. On X11 the pill stays above the panel
+  and never takes keyboard focus from your editor.
 * The tray icon (StatusNotifierItem) offers history, start/stop, language, live
-  typing and quit. Without a tray host, use the floating control's "تاریخچه".
+  typing and quit. Without a tray host, right-click the floating pill for
+  history.
 * Settings -> choose automatic Persian/English detection or force a language,
   choose the hold hotkey (F8 or Ctrl+Alt+Space / Ctrl+Shift+Space / Ctrl+Alt+D),
   enable/disable live typing, and restore the previous clipboard text after a
@@ -32,8 +35,8 @@ Usage
 
 Session notes
 -------------
-* X11: everything works, including global F8 hold and returning focus to the
-  editor after clicking the floating control.
+* X11: everything works, including global F8 hold, the compact pill above the
+  panel, and click dictation that keeps focus in the editor.
 * Wayland: compositors do not let normal applications grab global hotkeys or
   read/restore the active window. AVA detects Wayland and shows a notice instead
   of pretending F8 is active. The floating control and history window still
@@ -60,7 +63,8 @@ Requirements
 برای نصب، پس از استخراج فایل، داخل پوشهٔ آن دستور `./install.sh` را اجرا کنید؛
 AVA در `~/.local/lib/ava` نصب و در منوی برنامه‌ها و دستور `ava` ثبت می‌شود.
 داخل هر فیلد متنی کلید F8 را نگه دارید، فارسی یا English صحبت کنید و رها کنید.
-یا از کنترل شناور پایین صفحه «شروع دیکته» را بزنید. همه‌چیز آفلاین است و
+یا نشانگر را روی خط کوتاه شناور در پایین وسط صفحه ببرید تا دکمهٔ میکروفون شود و
+کلیک کنید؛ هنگام ضبط × لغو می‌کند و ✓ متن را درج می‌کند. همه‌چیز آفلاین است و
 تنظیمات و تاریخچه در `~/.local/share/ava` ذخیره می‌شوند.
 در نشست Wayland کلید سراسری و بازگرداندن تمرکز در دسترس نیست؛ AVA این را
 اطلاع می‌دهد. متن دیکتهٔ کلیکی در تاریخچه و کلیپ‌بورد می‌ماند (با Ctrl+V بچسبانید)
