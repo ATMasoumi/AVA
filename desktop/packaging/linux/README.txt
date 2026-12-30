@@ -4,8 +4,8 @@ AVA — Offline Persian & English Dictation for Linux
 Install
 -------
 1. Extract this archive somewhere, for example:
-     tar -xzf AVA-1.4.1-linux-x86_64.tar.gz
-     cd AVA-1.4.1-linux-x86_64
+     tar -xzf AVA-1.4.2-linux-x86_64.tar.gz
+     cd AVA-1.4.2-linux-x86_64
 2. Run the installer:
      ./install.sh
    This copies AVA to ~/.local/lib/ava and adds a launcher to your applications

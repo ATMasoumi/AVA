@@ -70,9 +70,13 @@ for arch in "${architectures[@]}"; do
     --locked --offline --release --features c-api --target "$rust_target"
 
   slice="$build_dir/AVA-$arch"
+  bridge_object="$build_dir/Bridge-$arch.o"
+  xcrun clang -fobjc-arc -target "$arch-apple-macos14.0" \
+    -c "$root/app-source/Bridge.m" -o "$bridge_object"
   swiftc -O -swift-version 5 -target "$arch-apple-macos14.0" \
     -import-objc-header "$root/app-source/Bridge.h" \
-    "$root"/app-source/*.swift "$root/upstream/target/$rust_target/release/libtinyasr.a" \
+    "$root"/app-source/*.swift "$bridge_object" \
+    "$root/upstream/target/$rust_target/release/libtinyasr.a" \
     -framework Security -framework SystemConfiguration \
     -o "$slice"
   slices+=("$slice")

@@ -1,6 +1,6 @@
 [package]
 name = "ava-desktop"
-version = "1.4.1"
+version = "1.4.2"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "AVA — offline Persian & English dictation for Linux and Windows"

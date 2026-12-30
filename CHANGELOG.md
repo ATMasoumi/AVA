@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.2 — 2026-12-30
+
+- Fixed a macOS crash (`SIGABRT` / `NSException` from `AVAudioEngineGraph::InstallTapOnNode`)
+  when starting dictation after a microphone route change, a stale engine state, or an invalid
+  input format. The crash reporter stack showed `Microphone.start(onSamples:)` calling
+  `installTap(onBus:bufferSize:format:block:)` directly.
+- Added `app-source/Bridge.m`, compiled into both macOS slices, with Objective-C `@try/@catch`
+  wrappers around `installTapOnBus` and `removeTapOnBus`; AVFoundation exceptions now become a
+  normal error shown by AVA instead of terminating the app.
+- The microphone now creates a fresh `AVAudioEngine` for every take, validates the client and
+  hardware formats, retries with a fresh engine after 120 ms, and falls back to the hardware
+  format when the client format is rejected. Taps are always removed through the safe wrapper.
+- Rebuilt the macOS DMG as version 1.4.2 (build 7). Linux/Windows packages are rebuilt as 1.4.2
+  with no functional changes from 1.4.1.
+
 ## 1.4.1 — 2026-12-29
 
 - Rebuilt the Linux/Windows floating control as a compact, macOS-style pill that sits at the

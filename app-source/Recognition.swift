@@ -186,33 +186,80 @@ final class PCMConverter {
 }
 
 final class Microphone {
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
     private var hasTap = false
 
+    // Creates a fresh AVAudioEngine for every take. Reusing one engine across
+    // microphone/route changes can leave it in a state where installing a tap
+    // raises an Objective-C exception (the crash that aborted AVA). Installing
+    // the tap through the ObjC bridge converts any such exception into an
+    // NSError, and a second attempt with a fresh engine gives a settling
+    // Bluetooth/default input a moment to become available.
     func start(onSamples: @escaping ([Float]) -> Void) throws {
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        let converter = try PCMConverter(input: format)
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            let samples = converter.samples(from: buffer)
-            if !samples.isEmpty { onSamples(samples) }
+        stop()
+        var lastError: Error = RecognitionError("The microphone audio format is unavailable.")
+        for attempt in 0..<2 {
+            let engine = AVAudioEngine()
+            let input = engine.inputNode
+            let clientFormat = input.outputFormat(forBus: 0)
+            let hardwareFormat = input.inputFormat(forBus: 0)
+            var formats = [AVAudioFormat]()
+            for candidate in [clientFormat, hardwareFormat] {
+                guard candidate.sampleRate > 0, candidate.channelCount > 0,
+                      !formats.contains(candidate) else { continue }
+                formats.append(candidate)
+            }
+            if formats.isEmpty {
+                lastError = RecognitionError("The microphone audio format is unavailable.")
+            }
+            for format in formats {
+                let converter: PCMConverter
+                do {
+                    converter = try PCMConverter(input: format)
+                } catch {
+                    lastError = error
+                    continue
+                }
+                var tapError: NSError?
+                let block: AVAudioNodeTapBlock = { buffer, _ in
+                    let samples = converter.samples(from: buffer)
+                    if !samples.isEmpty { onSamples(samples) }
+                }
+                guard ava_install_tap(input, format, block, &tapError) else {
+                    lastError = RecognitionError(tapError?.localizedDescription
+                                                 ?? "The microphone audio format is unavailable.")
+                    continue
+                }
+                self.engine = engine
+                hasTap = true
+                do {
+                    try engine.start()
+                    return
+                } catch {
+                    lastError = error
+                    stop()
+                }
+                break
+            }
+            if attempt == 0 { Thread.sleep(forTimeInterval: 0.12) }
         }
-        hasTap = true
-        do {
-            try engine.start()
-        } catch {
-            stop()
-            throw error
-        }
+        stop()
+        throw lastError
     }
 
     func stop() {
-        if hasTap {
-            engine.inputNode.removeTap(onBus: 0)
-            hasTap = false
+        if let engine {
+            if hasTap {
+                ava_remove_tap(engine.inputNode)
+                hasTap = false
+            }
+            engine.stop()
+            self.engine = nil
         }
-        engine.stop()
+        hasTap = false
     }
+
+    deinit { stop() }
 }
 
 // Wraps tinylid, the spoken-language classifier shipped in the same library.

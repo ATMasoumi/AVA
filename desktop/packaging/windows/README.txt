@@ -1,4 +1,4 @@
-AVA 1.4.1 — Offline Persian & English Dictation for Windows
+AVA 1.4.2 — Offline Persian & English Dictation for Windows
 ===========================================================
 
 Run

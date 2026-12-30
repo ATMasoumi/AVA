@@ -71,14 +71,14 @@ leaves your computer, and AVA makes no network requests.
 
 ### Linux
 
-1. Download **`AVA-1.4.1-linux-x86_64.tar.gz`** (or `aarch64`) from
+1. Download **`AVA-1.4.2-linux-x86_64.tar.gz`** (or `aarch64`) from
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) or the artifacts of the latest
    **Desktop (Linux & Windows)** workflow run.
 2. Extract and run the installer:
 
    ```bash
-   tar -xzf AVA-1.4.1-linux-x86_64.tar.gz
-   cd AVA-1.4.1-linux-x86_64
+   tar -xzf AVA-1.4.2-linux-x86_64.tar.gz
+   cd AVA-1.4.2-linux-x86_64
    ./install.sh
    ```
 
@@ -96,7 +96,7 @@ PipeWire, PulseAudio or ALSA input device. No GTK, AppIndicator or Python runtim
 
 ### Windows
 
-1. Download **`AVA-1.4.1-windows-x64.zip`** from
+1. Download **`AVA-1.4.2-windows-x64.zip`** from
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) or the latest
    **Desktop (Linux & Windows)** workflow artifacts.
 2. Extract the **whole** zip to a folder, for example `C:\Tools\AVA`.
@@ -212,7 +212,7 @@ cd AVA
 ARCHS=arm64 ./scripts/build.sh               # faster: build only this Mac's architecture
 ./scripts/build.sh                           # output: build/AVA.app (universal)
 open build/AVA.app
-./scripts/package-dmg.sh                     # output: dist/AVA-1.4.1.dmg
+./scripts/package-dmg.sh                     # output: dist/AVA-1.4.2.dmg
 ```
 
 macOS ties Accessibility, Input Monitoring and Microphone grants to the app's code signature.
@@ -232,7 +232,7 @@ Requirements: Rust (edition 2024, tested with 1.101), a C compiler, `pkg-config`
 sudo apt-get install -y build-essential pkg-config libasound2-dev libxkbcommon-dev
 rustup toolchain install 1.101.0 --profile minimal
 ./scripts/download-models.sh
-./scripts/build-linux.sh                     # output: dist/AVA-1.4.1-linux-<arch>.tar.gz
+./scripts/build-linux.sh                     # output: dist/AVA-1.4.2-linux-<arch>.tar.gz
 
 # Optional cross/native target selection:
 TARGET=aarch64-unknown-linux-gnu ARCH_LABEL=aarch64 ./scripts/build-linux.sh
@@ -252,7 +252,7 @@ already in `Resources\`.
 
 ```powershell
 .\scripts\download-models.sh              # from Git Bash, or copy the four files into Resources\
-.\scripts\build-windows.ps1               # output: dist\AVA-1.4.1-windows-x64.zip
+.\scripts\build-windows.ps1               # output: dist\AVA-1.4.2-windows-x64.zip
 .\scripts\build-windows.ps1 -Target x86_64-pc-windows-gnu -Arch x64   # cross with MinGW-w64
 ```
 
@@ -312,7 +312,8 @@ release packages bundle these files so end users do not need to download models 
 │   ├── FnHID.swift              HID fallback for Fn events
 │   ├── ListeningFeedback.swift  Floating dictation control, waveform and sounds
 │   ├── DictationHistory.swift   Local transcript history and window
-│   └── Bridge.h                 Bridging header for tinyasr.h / tinylid.h
+│   ├── Bridge.h                 Bridging header for tinyasr.h / tinylid.h / AVFoundation
+│   └── Bridge.m                 ObjC helpers that turn AVAudioEngine tap exceptions into errors
 ├── desktop/                     Rust/Iced app for Linux and Windows
 │   ├── src/
 │   │   ├── main.rs              CLI entry point, --self-test, single-instance lock
@@ -420,14 +421,14 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 
 **لینوکس**
 
-۱. فایل **`AVA-1.4.1-linux-x86_64.tar.gz`** (یا `aarch64`) را از
+۱. فایل **`AVA-1.4.2-linux-x86_64.tar.gz`** (یا `aarch64`) را از
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) یا خروجی‌های آخرین اجرای
    **Desktop (Linux & Windows)** در بخش Actions دانلود کنید.
 ۲. فایل را استخراج کنید و نصب‌کننده را اجرا کنید:
 
    ```bash
-   tar -xzf AVA-1.4.1-linux-x86_64.tar.gz
-   cd AVA-1.4.1-linux-x86_64
+   tar -xzf AVA-1.4.2-linux-x86_64.tar.gz
+   cd AVA-1.4.2-linux-x86_64
    ./install.sh
    ```
 
@@ -445,7 +446,7 @@ AVA is an independent project and is not affiliated with Telegram or the TinyASR
 
 **ویندوز**
 
-۱. فایل **`AVA-1.4.1-windows-x64.zip`** را از
+۱. فایل **`AVA-1.4.2-windows-x64.zip`** را از
    [Releases](https://github.com/ATMasoumi/AVA/releases/latest) یا خروجی Actions دانلود کنید.
 ۲. کل فایل zip را در یک پوشه (مثلاً `C:\Tools\AVA`) استخراج کنید.
 ۳. **`AVA.exe`** را اجرا کنید و پوشهٔ `resources` را کنار آن نگه دارید.
@@ -523,7 +524,7 @@ cd AVA
 open build/AVA.app
 
 ARCHS=arm64 ./scripts/build.sh               # ساخت سریع‌تر فقط برای معماری همین مک
-./scripts/package-dmg.sh                     # ساخت dist/AVA-1.4.1.dmg
+./scripts/package-dmg.sh                     # ساخت dist/AVA-1.4.2.dmg
 ```
 
 خروجی ساخت، سورس کامل را برای رعایت GPL در `Contents/Resources/Source.tar.gz` قرار می‌دهد.
@@ -536,7 +537,7 @@ ARCHS=arm64 ./scripts/build.sh               # ساخت سریع‌تر فقط �
 sudo apt-get install -y build-essential pkg-config libasound2-dev libxkbcommon-dev
 rustup toolchain install 1.101.0 --profile minimal
 ./scripts/download-models.sh
-./scripts/build-linux.sh                     # خروجی: dist/AVA-1.4.1-linux-<arch>.tar.gz
+./scripts/build-linux.sh                     # خروجی: dist/AVA-1.4.2-linux-<arch>.tar.gz
 ```
 
 **ویندوز**
@@ -544,7 +545,7 @@ rustup toolchain install 1.101.0 --profile minimal
 ```powershell
 # در Git Bash اگر مدل‌ها هنوز در Resources\ نیستند:
 .\scripts\download-models.sh
-.\scripts\build-windows.ps1                  # خروجی: dist\AVA-1.4.1-windows-x64.zip
+.\scripts\build-windows.ps1                  # خروجی: dist\AVA-1.4.2-windows-x64.zip
 ```
 
 **آزمون خودکار و تست‌ها**
